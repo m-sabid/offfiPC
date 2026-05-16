@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MRR Manager Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body class="auth-required">
+    <!-- Login Overlay -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="brand-icon"><i class="fa-solid fa-lock"></i></div>
+                <h2>Secure Login</h2>
+                <p>Welcome to MRR Manager Pro</p>
+            </div>
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="loginUser">Username</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-user input-icon"></i>
+                        <input type="text" id="loginUser" placeholder="Enter username" required autocomplete="username">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="loginPass">Password</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-key input-icon"></i>
+                        <input type="password" id="loginPass" placeholder="Enter password" required
+                            autocomplete="current-password">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-accent login-btn">
+                    <i class="fa-solid fa-right-to-bracket"></i> Login
+                </button>
+                <div class="login-actions-alt" style="margin-top: 15px; text-align: center;">
+                    <!-- Restore session button - shown only when a previous session is detected -->
+                    <button type="button" id="restoreSessionBtn" class="btn btn-accent btn-sm"
+                        style="width: 100%; margin-bottom: 10px; display: none; background: linear-gradient(135deg, #10b981, #059669);">
+                        <i class="fa-solid fa-rotate-right"></i> Restore Previous Session
+                    </button>
+                    <button type="button" id="loginConnectFolderBtn" class="btn btn-primary btn-sm"
+                        style="width: 100%; margin-bottom: 8px;">
+                        <i class="fa-solid fa-folder-open"></i> Connect Project Folder
+                    </button>
+                    <button type="button" id="loginConnectBtn" class="btn btn-secondary btn-sm" style="width: 100%;">
+                        <i class="fa-solid fa-plug"></i> Connect Database File
+                    </button>
+                </div>
+            </form>
+            <div class="login-footer">
+                <p>&copy; 2026 ACL Group Label Store</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container" style="display: none;">
+        <!-- Sidebar / Navigation (optional, kept minimal for single page app focus) -->
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="brand">
+                    <div class="brand-icon"><i class="fa-solid fa-cube"></i></div>
+                    <h1 id="appTitle">ACL MRR <span class="pro-badge">Manager</span></h1>
+                </div>
+                <div class="app-nav">
+                    <button class="nav-tab" data-tab="dashboard">
+                        <i class="fa-solid fa-grip"></i> Dashboard
+                    </button>
+                    <button class="nav-tab active" data-tab="mrrTable">
+                        <i class="fa-solid fa-list-check"></i> MRR Register
+                    </button>
+                    <button class="nav-tab" data-tab="settings">
+                        <i class="fa-solid fa-gear"></i> Settings
+                    </button>
+                </div>
+                <div class="header-actions">
+                    <div id="connectionStatus" class="status-badge disconnected">
+                        <i class="fa-solid fa-database"></i> <span>Disconnected</span>
+                    </div>
+                    <button id="connectFolderBtn" class="btn btn-primary btn-sm glow-effect" title="Connect Folder">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </button>
+                    <button id="connectBtn" class="btn btn-primary btn-sm" title="Connect JSON File">
+                        <i class="fa-solid fa-plug"></i>
+                    </button>
+                    <!-- User Profile Header -->
+                    <div id="userProfileHeader" class="user-profile-header" style="display: none;">
+                        <div id="userAvatar" class="user-avatar">A</div>
+                        <div class="user-info-text">
+                            <span id="userNameDisplay" class="user-name-display">Admin</span>
+                            <a class="change-pass-link" onclick="window.openSecuritySettings()">
+                                <i class="fa-solid fa-key"></i> Change Password
+                            </a>
+                        </div>
+                    </div>
+                    <button id="logoutBtn" class="btn btn-secondary btn-sm" title="Logout">
+                        <i class="fa-solid fa-right-from-bracket"></i> Logout
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <div id="dashboardView" class="tab-content">
+                <section class="dashboard-stats">
+                    <div class="stat-card">
+                        <div class="stat-icon color-1"><i class="fa-solid fa-file-invoice"></i></div>
+                        <div class="stat-info">
+                            <h3>Total MRRs</h3>
+                            <p id="totalMrrs">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon color-2"><i class="fa-solid fa-layer-group"></i></div>
+                        <div class="stat-info">
+                            <h3>Total Items</h3>
+                            <p id="totalItems">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon color-3"><i class="fa-solid fa-chart-pie"></i></div>
+                        <div class="stat-info">
+                            <h3>This Month</h3>
+                            <p id="monthCount">0</p>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="visual-stats-grid">
+                    <!-- Total Stats -->
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-medal"></i> Top Buyers by Quantity</h3>
+                            <span class="badge">Total</span>
+                        </div>
+                        <div id="topBuyersList" class="ranking-list">
+                            <div class="ranking-item placeholder">Loading data...</div>
+                        </div>
+                    </div>
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-boxes-stacked"></i> Top Items by Quantity</h3>
+                            <span class="badge">Total</span>
+                        </div>
+                        <div id="topItemsList" class="ranking-list">
+                            <div class="ranking-item placeholder">Loading data...</div>
+                        </div>
+                    </div>
+
+                    <!-- Monthly Stats -->
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-calendar-day"></i> Top Buyers (This Month)</h3>
+                            <span class="badge">Monthly</span>
+                        </div>
+                        <div id="topBuyersMonthList" class="ranking-list">
+                            <div class="ranking-item placeholder">Loading data...</div>
+                        </div>
+                    </div>
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-calendar-check"></i> Top Items (This Month)</h3>
+                            <span class="badge">Monthly</span>
+                        </div>
+                        <div id="topItemsMonthList" class="ranking-list">
+                            <div class="ranking-item placeholder">Loading data...</div>
+                        </div>
+                    </div>
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-truck-fast"></i> Top Suppliers (Month)</h3>
+                            <span class="badge">Monthly</span>
+                        </div>
+                        <div id="topSuppliersMonthList" class="ranking-list">
+                            <div class="ranking-item placeholder">Loading data...</div>
+                        </div>
+                    </div>
+
+                    <!-- Custom Stats -->
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-truck-ramp-box"></i> Top Suppliers</h3>
+                            <span class="badge">Total</span>
+                        </div>
+                        <div id="topSuppliersList" class="ranking-list">
+                            <div class="ranking-item placeholder">Loading data...</div>
+                        </div>
+                    </div>
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-chart-line"></i> Monthly Growth</h3>
+                            <span class="badge">Volume</span>
+                        </div>
+                        <div id="growthStatsList" class="ranking-list">
+                            <div class="ranking-item placeholder">Loading trend...</div>
+                        </div>
+                    </div>
+                    <div class="visual-card">
+                        <div class="visual-card-header">
+                            <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</h3>
+                            <span class="badge">Latest</span>
+                        </div>
+                        <div id="recentActivityList" class="activity-list">
+                            <div class="ranking-item placeholder">Loading data...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MRR Register View -->
+            <div id="mrrTableView" class="tab-content active">
+                <!-- Actions & Filters -->
+                <section class="control-panel">
+                    <div class="left-controls">
+                        <button id="addMrrBtn" class="btn btn-accent large-btn">
+                            <i class="fa-solid fa-plus"></i> New MRR
+                        </button>
+                        <div class="search-box">
+                            <i class="fa-solid fa-search"></i>
+                            <input type="text" id="searchInput" placeholder="Search MRR, Challan, Buyer...">
+                        </div>
+                    </div>
+                    <div class="right-controls">
+                        <div class="custom-dropdown-container" id="hierarchicalFilterContainer">
+                            <button class="custom-dropdown-trigger" id="monthFilterTrigger">
+                                <span>All Months</span>
+                                <i class="fa-solid fa-chevron-down"></i>
+                            </button>
+                            <div class="custom-dropdown-menu" id="monthFilterMenu">
+                                <!-- Populated by JS -->
+                            </div>
+                            <!-- Hidden select for compatibility with existing search logic if needed, 
+                                 though we'll likely update the logic to use a selected value. -->
+                            <select id="monthFilter" style="display: none;">
+                                <option value="all">All Months</option>
+                            </select>
+                        </div>
+                        <div class="button-group">
+                            <button id="importBtn" class="btn btn-secondary">
+                                <i class="fa-solid fa-file-import"></i> Import CSV
+                            </button>
+                            <button id="exportBtn" class="btn btn-secondary" onclick="window.exportToCSV()">
+                                <i class="fa-solid fa-file-export"></i> Export CSV
+                            </button>
+                            <button id="summaryExportBtn" class="btn btn-secondary"
+                                onclick="window.exportMonthlySummary()">
+                                <i class="fa-solid fa-file-invoice"></i> Summary Report
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Data Table -->
+                <section class="data-view">
+                    <div class="table-container">
+                        <table id="mrrTable">
+                            <thead>
+                                <tr>
+                                    <th data-sort="date">Date <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="mrrNo">MRR No <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="challanNo">Challan No <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="itemName">Item Name <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="buyerName">Buyer Name <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="orderNo">Order No <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="unit">Unit <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="quantity">Qty <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="supplierName">Supplier <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="receiver">Receiver <i class="fa-solid fa-sort"></i></th>
+                                    <th data-sort="rackLocation">Rack <i class="fa-solid fa-sort"></i></th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mrrTableBody">
+                                <!-- Rows populated by JS -->
+                                <tr class="empty-state-row">
+                                    <td colspan="12">
+                                        <div class="empty-state">
+                                            <i class="fa-solid fa-folder-open"></i>
+                                            <p>No records found. Add a new MRR or connect database.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination Controls -->
+                    <div class="pagination-controls">
+                        <div class="rows-per-page">
+                            <label for="rowsPerPage">Rows per page:</label>
+                            <select id="rowsPerPage">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                                <option value="all">All</option>
+                            </select>
+                        </div>
+                        <div class="pagination-info" id="paginationInfo">
+                            Showing 0 to 0 of 0 entries
+                        </div>
+                        <div class="pagination-buttons">
+                            <button id="prevPageBtn" class="btn btn-secondary btn-sm" disabled>
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            <span id="pageNumbers"></span>
+                            <button id="nextPageBtn" class="btn btn-secondary btn-sm" disabled>
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Settings View -->
+            <div id="settingsView" class="tab-content">
+                <section class="control-panel">
+                    <h2 class="view-title"><i class="fa-solid fa-gear"></i> Application Settings</h2>
+                </section>
+
+                <div class="settings-container">
+                    <!-- Settings Sidebar -->
+                    <div class="settings-sidebar">
+                        <div class="settings-sidebar-item active" data-settings-tab="general">
+                            <i class="fa-solid fa-display"></i>
+                            <span>General</span>
+                        </div>
+                        <div class="settings-sidebar-item" data-settings-tab="security">
+                            <i class="fa-solid fa-shield-halved"></i>
+                            <span>Security</span>
+                        </div>
+                        <div class="settings-sidebar-item" data-settings-tab="users" id="sidebar-users">
+                            <i class="fa-solid fa-users-gear"></i>
+                            <span>Users</span>
+                        </div>
+                        <div class="settings-sidebar-item" data-settings-tab="data">
+                            <i class="fa-solid fa-database"></i>
+                            <span>Database</span>
+                        </div>
+                        <div class="settings-sidebar-item" data-settings-tab="backup">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <span>Backup</span>
+                        </div>
+                    </div>
+
+                    <!-- Settings Content -->
+                    <div class="settings-content">
+                        <!-- General Panel -->
+                        <div class="settings-panel active" id="panel-general">
+                            <div class="card settings-card">
+                                <div class="card-header">
+                                    <h3><i class="fa-solid fa-display"></i> General Customization</h3>
+                                </div>
+                                <div class="card-body">
+                                    <form id="generalSettingsForm">
+                                        <div class="form-group" style="margin-bottom: 20px;">
+                                            <label for="appNameInput">Application Name</label>
+                                            <input type="text" id="appNameInput" placeholder="Enter app name">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="lastMrrNoInput">Last MRR Number (Current Sequence)</label>
+                                            <input type="number" id="lastMrrNoInput" placeholder="e.g. 1043">
+                                            <small
+                                                style="color: var(--text-secondary); display: block; margin-top: 4px;">This
+                                                number determines the next MRR-XXX generated.</small>
+                                        </div>
+                                        <button type="submit" class="btn btn-accent" style="margin-top: 25px;">
+                                            <i class="fa-solid fa-save"></i> Save Changes
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Security Panel -->
+                        <div class="settings-panel" id="panel-security">
+                            <div class="card settings-card">
+                                <div class="card-header">
+                                    <h3><i class="fa-solid fa-shield-halved"></i> Security & Password</h3>
+                                </div>
+                                <div class="card-body">
+                                    <form id="passwordSettingsForm">
+                                        <div class="form-group" style="margin-bottom: 20px;">
+                                            <label for="currentPass">Current Password</label>
+                                            <input type="password" id="currentPass" placeholder="••••••••" required>
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 20px;">
+                                            <label for="newPass">New Password</label>
+                                            <input type="password" id="newPass" placeholder="••••••••" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="confirmPass">Confirm New Password</label>
+                                            <input type="password" id="confirmPass" placeholder="••••••••" required>
+                                        </div>
+                                        <button type="submit" class="btn btn-accent" style="margin-top: 25px;">
+                                            <i class="fa-solid fa-key"></i> Update Password
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Backup Panel -->
+                        <div class="settings-panel" id="panel-backup">
+                            <div class="card settings-card">
+                                <div class="card-header"
+                                    style="display: flex; justify-content: space-between; align-items: center;">
+                                    <h3><i class="fa-solid fa-clock-rotate-left"></i> Database Backup</h3>
+                                    <button type="button" id="setupBackupBtn" class="backup-status-pill">
+                                        <span class="status-dot" id="backupStatusDot"></span>
+                                        <span id="backupFileStatus">No backup file connected</span>
+                                    </button>
+                                </div>
+                                <div class="card-body">
+                                    <div class="backup-intro-box">
+                                        <div class="backup-info">
+                                            <p>Automatic backups based on your schedule (Local Time: BST / AM-PM).
+                                                Requires a <code>backup_data.json</code> file.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="scheduled-times-section" style="margin-top: 20px;">
+                                        <h4 style="font-size: 14px; color: var(--text-secondary); margin-bottom: 10px;">
+                                            Scheduled Backup Times</h4>
+                                        <div id="backupTimeList" class="backup-time-list">
+                                            <!-- Dynamic Time Tags -->
+                                        </div>
+
+                                        <div class="backup-input-grid">
+                                            <input type="time" id="newBackupTime" class="backup-time-picker">
+                                            <button type="button" id="addBackupTimeBtn"
+                                                class="btn btn-secondary btn-sm">
+                                                <i class="fa-solid fa-plus"></i> Add Time
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        style="margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.05);">
+                                        <button type="button" id="backupNowBtn" class="btn btn-primary"
+                                            onclick="window.runManualBackup()">
+                                            <i class="fa-solid fa-cloud-arrow-up"></i> Backup Now
+                                        </button>
+                                    </div>
+
+                                    <div class="backup-history-section" style="margin-top: 40px;">
+                                        <h4 style="margin-bottom: 20px; font-size: 14px; color: var(--text-secondary);">
+                                            Backup History</h4>
+                                        <div class="table-responsive">
+                                            <table class="mrr-table" style="font-size: 13px;">
+                                                <thead>
+                                                    <tr>
+                                                        <th>DATE & TIME</th>
+                                                        <th style="text-align: right;">ACTIONS</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="backupHistoryBody">
+                                                    <tr>
+                                                        <td colspan="2"
+                                                            style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                                                            Connect backup file to see history
+                                                        </td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Users Panel -->
+                        <div class="settings-panel" id="panel-users">
+                            <div class="card settings-card" id="userManagementCard">
+                                <div class="card-header">
+                                    <h3><i class="fa-solid fa-users-gear"></i> User Management</h3>
+                                </div>
+                                <div class="card-body">
+                                    <form id="createUserForm">
+                                        <div class="form-grid"
+                                            style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                                            <div class="form-group">
+                                                <label for="newUsername">Username</label>
+                                                <input type="text" id="newUsername" placeholder="Enter username"
+                                                    required>
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="newUserPass">Password</label>
+                                                <input type="password" id="newUserPass" placeholder="••••••••" required>
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="newUserRole">Role</label>
+                                                <select id="newUserRole" class="custom-select">
+                                                    <option value="user">User (Entry Only)</option>
+                                                    <option value="admin">Admin (Full Access)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <button type="submit" class="btn btn-accent" style="margin-top: 25px;">
+                                            <i class="fa-solid fa-user-plus"></i> Create User
+                                        </button>
+                                    </form>
+
+                                    <div class="user-list-wrapper"
+                                        style="margin-top: 35px; padding-top: 25px; border-top: 1px solid rgba(148, 163, 184, 0.1);">
+                                        <h4 style="margin-bottom: 15px; color: var(--text-secondary); font-size: 14px;">
+                                            Manage Existing Users</h4>
+                                        <div class="table-responsive">
+                                            <table class="mrr-table" style="font-size: 13px;">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Username</th>
+                                                        <th>Role</th>
+                                                        <th>Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="userListBody">
+                                                    <!-- Dynamic User List -->
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Data Panel -->
+                        <div class="settings-panel" id="panel-data">
+                            <div class="card settings-card">
+                                <div class="card-header">
+                                    <h3><i class="fa-solid fa-database"></i> Data Management</h3>
+                                </div>
+                                <div class="card-body">
+                                    <!-- Footer: DB Info & Reset -->
+                                    <div
+                                        style="margin-top: 40px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px; gap: 20px;">
+                                        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                                            <span style="font-size: 12px; color: var(--text-secondary);">
+                                                DB: <span id="dbNameDisplay"
+                                                    style="color: var(--text-primary); font-weight: 600;">Main
+                                                    Database</span>
+                                            </span>
+                                            <div style="display: flex; gap: 8px;">
+                                                <button type="button" id="switchDbBtn" class="btn btn-secondary btn-sm"
+                                                    style="font-size: 11px; padding: 4px 12px; border-radius: 6px;">
+                                                    <i class="fa-solid fa-shuffle"></i> Switch Database
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <button type="button" id="factoryResetBtn" class="btn btn-secondary btn-sm"
+                                            style="color: #ef4444; border-color: rgba(239, 68, 68, 0.2); font-size: 11px; padding: 4px 12px; border-radius: 6px;">
+                                            <i class="fa-solid fa-trash-can"></i> Factory Reset
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Form -->
+    <div id="mrrModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add New MRR</h2>
+                <button class="close-btn" id="closeModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="mrrForm">
+                    <input type="hidden" id="editId">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="date">Date *</label>
+                            <div class="input-wrapper">
+                                <input type="date" id="date" required>
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="challanNo">Challan No *</label>
+                            <div class="input-wrapper">
+                                <input type="text" id="challanNo" required placeholder="e.g. CH-1023">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="mrrNo">MRR No (Auto)</label>
+                            <input type="text" id="mrrNo" readonly placeholder="Auto-generated">
+                        </div>
+                        <div class="form-group">
+                            <label for="itemName">Item Name *</label>
+                            <div class="input-wrapper">
+                                <input type="text" id="itemName" required placeholder="Material Name" list="itemList">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                            <datalist id="itemList"></datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="buyerName">Buyer Name</label>
+                            <div class="input-wrapper">
+                                <input type="text" id="buyerName" placeholder="Buyer Name" list="buyerList">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                            <datalist id="buyerList"></datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="orderNo">Order No</label>
+                            <div class="input-wrapper">
+                                <input type="text" id="orderNo" placeholder="Order No">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="unit">Unit</label>
+                            <select id="unit">
+                                <option value="PCS">PCS</option>
+                                <option value="Packet">Packet</option>
+                                <option value="Kg">Kg</option>
+                                <option value="Mtr">Mtr</option>
+                                <option value="Yds">Yds</option>
+                                <option value="Dzm">Dzn</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="quantity">Quantity *</label>
+                            <div class="input-wrapper">
+                                <input type="number" id="quantity" required min="1" step="0.01">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="supplierName">Supplier Name</label>
+                            <div class="input-wrapper">
+                                <input type="text" id="supplierName" placeholder="Supplier Name" list="supplierList">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                            <datalist id="supplierList"></datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="receiver">Receiver</label>
+                            <div class="input-wrapper">
+                                <input type="text" id="receiver" placeholder="Receiver Name" list="receiverList">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                            <datalist id="receiverList"></datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="rackLocation">Rack Location</label>
+                            <div class="input-wrapper">
+                                <input type="text" id="rackLocation" placeholder="e.g. A-12">
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="remarks">Remarks</label>
+                            <div class="input-wrapper">
+                                <textarea id="remarks" rows="2" placeholder="Optional notes..."></textarea>
+                                <span class="clear-btn">&times;</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" id="cancelBtn">Cancel</button>
+                        <button type="button" class="btn btn-secondary glow-effect" id="saveNextBtn"
+                            style="border-color: var(--accent-color); color: var(--accent-color);">
+                            <i class="fa-solid fa-plus"></i> Save & Next
+                        </button>
+                        <button type="submit" class="btn btn-accent">Save MRR</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Date Format Modal -->
+    <div id="importDateModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Select Date Format</h2>
+                <button class="close-btn" id="closeImportModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 15px; color: var(--text-secondary);">Choose the date format used in your MRR
+                    CSV file to ensure correct import.</p>
+                <div class="form-group">
+                    <label for="csvDateFormat">Date Format *</label>
+                    <select id="csvDateFormat" class="custom-select" style="width: 100%;">
+                        <option value="DD/MM/YYYY">DD/MM/YYYY (e.g. 03/09/2025)</option>
+                        <option value="MM/DD/YYYY">MM/DD/YYYY (e.g. 09/03/2025)</option>
+                        <option value="YYYY-MM-DD">YYYY-MM-DD (e.g. 2025-09-03)</option>
+                    </select>
+                </div>
+                <div class="modal-footer" style="padding: 20px 0 0 0;">
+                    <button type="button" class="btn btn-secondary" id="cancelImportBtn">Cancel</button>
+                    <button type="button" class="btn btn-accent" id="startImportBtn">
+                        <i class="fa-solid fa-file-import"></i> Start Import
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Input for Import (Creating hidden input) -->
+    <input type="file" id="csvFileInput" accept=".csv" style="display: none;">
+    <input type="file" id="jsonFileInput" accept=".json" style="display: none;">
+
+    <!-- Notification Container -->
+    <div id="notificationContainer"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>

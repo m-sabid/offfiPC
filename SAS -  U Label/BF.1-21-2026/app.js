@@ -1,0 +1,998 @@
+/**
+ * Label Store ERP - Main Application Logic
+ * Architecture: Store (Data) -> Logic (Business Rules) -> UI (Rendering)
+ * NOW USING: File System Access API for Local JSON persistence
+ */
+
+// --- UTILS ---
+const uuid = () => Date.now().toString(36) + Math.random().toString(36).substr(2);
+const formatNum = (num) => new Intl.NumberFormat().format(num);
+
+// --- DATA STORE (FILE SYSTEM ACCESS + INDEXEDDB) ---
+const DB_NAME = 'LabelStoreDB';
+const DB_STORE = 'handles';
+
+const IDB = {
+    open() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(DB_STORE)) {
+                    db.createObjectStore(DB_STORE);
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    },
+    async set(key, value) {
+        const db = await this.open();
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(value, key);
+        return new Promise(resolve => tx.oncomplete = resolve);
+    },
+    async get(key) {
+        const db = await this.open();
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get(key);
+        return new Promise(resolve => {
+            req.onsuccess = () => resolve(req.result);
+        });
+    }
+};
+
+class FileStore {
+    constructor() {
+        this.data = {
+            settings: { appName: 'Label Store' },
+            labels: [],
+            lines: [],
+            requisitions: []
+        };
+        this.fileHandle = null;
+    }
+
+    // Try to restore handle from IndexedDB on init
+    async restore() {
+        try {
+            const handle = await IDB.get('dbHandle');
+            if (handle) {
+                // Verify permission
+                const opts = { mode: 'readwrite' };
+                if ((await handle.queryPermission(opts)) === 'granted') {
+                    this.fileHandle = handle;
+                    await this.load();
+                } else {
+                    this.fileHandle = handle; // Keep it so we can try to use it on user click
+                    UI.updateConnectionStatus(false, true); // True = "Permission Needed" state
+                }
+            }
+        } catch (err) {
+            console.warn('Restore failed:', err);
+        }
+    }
+
+    async connect(loadData = true) {
+        try {
+            // If we have a stored handle but no permission, try to request it first
+            if (this.fileHandle && !loadData) {
+                const perm = await this.fileHandle.requestPermission({ mode: 'readwrite' });
+                if (perm === 'granted') {
+                    if (loadData) await this.load();
+                    else UI.updateConnectionStatus(true);
+                    return;
+                }
+            }
+
+            [this.fileHandle] = await window.showOpenFilePicker({
+                types: [{
+                    description: 'JSON Database',
+                    accept: { 'application/json': ['.json'] }
+                }],
+                multiple: false
+            });
+
+            // Persist handle
+            await IDB.set('dbHandle', this.fileHandle);
+
+            if (loadData) {
+                await this.load();
+            } else {
+                UI.updateConnectionStatus(true);
+            }
+        } catch (err) {
+            console.error('Connection failed:', err);
+            if (err.name !== 'AbortError') alert('Error: ' + err.message);
+        }
+    }
+
+    async load() {
+        if (!this.fileHandle) return;
+
+        // Ensure we have permission
+        const opts = { mode: 'readwrite' };
+        if ((await this.fileHandle.queryPermission(opts)) !== 'granted') {
+            const perm = await this.fileHandle.requestPermission(opts);
+            if (perm !== 'granted') return;
+        }
+
+        const file = await this.fileHandle.getFile();
+        const text = await file.text();
+        try {
+            const raw = JSON.parse(text);
+            if (Array.isArray(raw)) {
+                // Legacy support: If root is array, assume it's labels or something, but best to warn or wrap
+                // For this app, let's assume it's INVALID and alert, OR try to rescue if it looks like our old format?
+                // Actually, if userId/labelId are preserved, we can wrap:
+                // this.data = { settings: {}, labels: [], requisitions: [], lines: [], legacy: raw };
+                // But safer to just warn.
+                alert('Data format warning: Root is Array. attempting to wrap...');
+                this.data = { settings: { appName: 'Label Store' }, labels: [], requisitions: [], lines: [], users: [] };
+                // Rudimentary detection (iff needed), for now just valid object check
+            } else {
+                this.data = raw;
+            }
+        } catch (err) {
+            console.error('JSON Parse Error:', err);
+            alert('Failed to load database. File may be corrupted or empty.');
+            return;
+        }
+
+        // Ensure settings & data objects exist (Migration for old files)
+        if (!this.data.settings) this.data.settings = { appName: 'Label Store' };
+        else localStorage.setItem('cachedAppName', this.data.settings.appName);
+
+        // normalize arrays
+        if (!Array.isArray(this.data.lines)) this.data.lines = [];
+        if (!Array.isArray(this.data.labels)) this.data.labels = [];
+        if (!Array.isArray(this.data.requisitions)) this.data.requisitions = [];
+        if (!Array.isArray(this.data.users)) this.data.users = [];
+
+        UI.renderAll();
+        UI.applySettings();
+        UI.updateConnectionStatus(true);
+
+        // Validate session against real data
+        Auth.checkSession(false);
+    }
+
+    async save() {
+        if (!this.fileHandle) {
+            if (confirm('Database disconnected. Connect to "data.json" to save changes?')) {
+                await this.connect(false);
+                if (!this.fileHandle) return false;
+            } else {
+                return false;
+            }
+        } else {
+            // Check and Request Permission if needed
+            const opts = { mode: 'readwrite' };
+            if ((await this.fileHandle.queryPermission(opts)) !== 'granted') {
+                const perm = await this.fileHandle.requestPermission(opts);
+                if (perm !== 'granted') {
+                    alert('Permission denied. Cannot save. Please grant permission.');
+                    return false;
+                }
+            }
+        }
+
+        try {
+            const writable = await this.fileHandle.createWritable();
+            await writable.write(JSON.stringify(this.data, null, 2));
+            await writable.close();
+            return true;
+        } catch (err) {
+            console.error('Save failed:', err);
+            alert('Failed to save to file: ' + err.message);
+            return false;
+        }
+    }
+
+    async saveSettings(settings) {
+        this.data.settings = { ...this.data.settings, ...settings };
+        // Cache locally too
+        if (settings.appName) localStorage.setItem('cachedAppName', settings.appName);
+        await this.save();
+        UI.applySettings();
+    }
+
+    getSettings() {
+        return this.data.settings || { appName: 'Label Store' };
+    }
+
+    // CRUD - USERS
+    getUsers() { return this.data.users || []; }
+
+    async addUser(user) {
+        if (!this.data.users) this.data.users = [];
+        if (this.data.users.find(u => u.username === user.username)) {
+            alert('Username already exists!');
+            return false;
+        }
+        this.data.users.push(user);
+        await this.save();
+        return true;
+    }
+
+    async updateUser(user) {
+        const idx = this.data.users.findIndex(u => u.username === user.username);
+        if (idx !== -1) {
+            this.data.users[idx] = { ...this.data.users[idx], ...user };
+            await this.save();
+            return true;
+        }
+        return false;
+    }
+
+    async deleteUser(username) {
+        if (username === 'admin') {
+            alert('Cannot delete the main Admin user!');
+            return false;
+        }
+        if (confirm(`Delete user "${username}"?`)) {
+            this.data.users = this.data.users.filter(u => u.username !== username);
+            await this.save();
+            return true;
+        }
+        return false;
+    }
+
+    // CRUD - LABELS
+    getLabels() { return this.data.labels || []; }
+    getLabelById(id) { return this.data.labels.find(l => l.id === id); }
+
+    async addOrUpdateLabel(labelData) {
+        if (labelData.id) {
+            const idx = this.data.labels.findIndex(l => l.id === labelData.id);
+            if (idx !== -1) {
+                this.data.labels[idx] = { ...this.data.labels[idx], ...labelData };
+            }
+        } else {
+            this.data.labels.push({ ...labelData, id: uuid() });
+        }
+        await this.save();
+        UI.renderAll();
+    }
+
+    async deleteLabel(id) {
+        if (!Auth.isAdmin()) { alert('Access Denied: Admins only.'); return; }
+        if (confirm('Delete this label?')) {
+            const backup = JSON.parse(JSON.stringify(this.data.labels));
+            this.data.labels = this.data.labels.filter(l => l.id !== id);
+
+            // Optimistic UI Update
+            UI.renderInventory();
+            UI.renderDashboard();
+            UI.renderRequisitions();
+
+            if (!(await this.save())) {
+                console.error('Save failed, reverting changes');
+                this.data.labels = backup;
+                UI.renderAll();
+                alert('Failed to delete: Could not save to disk. Check permissions.');
+            }
+        }
+    }
+
+    // CRUD - LINES
+    getLines() { return this.data.lines || []; }
+    getLineById(id) { return (this.data.lines || []).find(l => l.id === id); }
+    getLineByName(name) { return (this.data.lines || []).find(l => l.name === name); }
+
+    async addOrUpdateLine(lineData) {
+        if (!this.data.lines) this.data.lines = [];
+        if (lineData.id) {
+            const idx = this.data.lines.findIndex(l => l.id === lineData.id);
+            if (idx !== -1) {
+                this.data.lines[idx] = { ...this.data.lines[idx], ...lineData };
+            }
+        } else {
+            this.data.lines.push({ ...lineData, id: uuid() });
+        }
+        await this.save();
+        UI.renderAll();
+    }
+
+    async deleteLine(id) {
+        if (!Auth.isAdmin()) { alert('Access Denied: Admins only.'); return; }
+        // Removed confirm to ensure User Gesture is preserved for Permission Request
+        const backup = JSON.parse(JSON.stringify(this.data.lines || []));
+        this.data.lines = (this.data.lines || []).filter(l => l.id !== id);
+
+        // Optimistic UI Update
+        UI.renderLines();
+        UI.populateLineDropdown();
+
+        if (!(await this.save())) {
+            console.error('Save failed, reverting changes');
+            this.data.lines = backup;
+            UI.renderAll();
+            alert('Failed to delete: Could not save to disk.');
+        }
+    }
+
+    // CRUD - REQUISITIONS
+    getRequisitions() { return this.data.requisitions || []; }
+
+    async addRequisition(req) {
+        if (req.id) {
+            const oldReq = this.data.requisitions.find(r => r.id === req.id);
+            if (oldReq) await this.updateStock(oldReq.labelId, oldReq.issuedQty);
+            const idx = this.data.requisitions.findIndex(r => r.id === req.id);
+            if (idx !== -1) this.data.requisitions[idx] = req;
+        } else {
+            req.id = uuid();
+            this.data.requisitions.unshift(req);
+        }
+        await this.updateStock(req.labelId, -req.issuedQty);
+        await this.save();
+        UI.renderAll();
+    }
+
+    async deleteRequisition(id) {
+        if (!Auth.isAdmin()) { alert('Access Denied: Admins only.'); return; }
+        const req = this.data.requisitions.find(r => r.id === id);
+        if (!req) return;
+        if (confirm('Delete requisition and restore stock?')) {
+            const backupReqs = JSON.parse(JSON.stringify(this.data.requisitions));
+            const backupLabels = JSON.parse(JSON.stringify(this.data.labels));
+
+            await this.updateStock(req.labelId, req.issuedQty);
+            this.data.requisitions = this.data.requisitions.filter(r => r.id !== id);
+
+            // Optimistic UI Update
+            UI.renderRequisitions();
+            UI.renderInventory();
+            UI.renderDashboard();
+
+            if (!(await this.save())) {
+                console.error('Save failed, reverting changes');
+                this.data.requisitions = backupReqs;
+                this.data.labels = backupLabels;
+                UI.renderAll();
+                alert('Failed to delete: Could not save to disk.');
+            }
+        }
+    }
+
+    async updateStock(labelId, quantityChange) {
+        const label = this.getLabelById(labelId);
+        if (label) {
+            label.stock += quantityChange;
+        }
+    }
+
+    getLineBalance(lineNo, labelId, excludeReqId = null) {
+        if (!lineNo || !labelId) return 0;
+        const relevantReqs = this.data.requisitions.filter(r =>
+            (r.lineNo || '').toLowerCase() === lineNo.toLowerCase() &&
+            r.labelId === labelId &&
+            r.id !== excludeReqId
+        );
+        return relevantReqs.reduce((acc, r) => acc + (r.issuedQty - r.requestedQty), 0);
+    }
+}
+
+const store = new FileStore();
+
+// --- AUTH SYSTEM ---
+const Auth = {
+    user: null,
+    init() {
+        this.bindEvents();
+        this.checkSession(true);
+    },
+    bindEvents() {
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            this.login(document.getElementById('login-username').value, document.getElementById('login-password').value);
+        });
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            if (confirm('Are you sure you want to logout?')) this.logout();
+        });
+    },
+    login(username, password) {
+        let users = store.data.users || [];
+        if (username === 'admin' && !users.find(u => u.username === 'admin')) {
+            users.push({ username: 'admin', password: 'admin', role: 'admin', name: 'System Admin' });
+        }
+        const user = users.find(u => u.username === username && u.password === password);
+        if (user) this.startSession(user);
+        else alert('Invalid Credentials!');
+    },
+    startSession(user) {
+        this.user = user;
+        localStorage.setItem('session_user', JSON.stringify(user));
+        this.onLoginSuccess();
+    },
+    checkSession(isStartup = false) {
+        const sessionData = localStorage.getItem('session_user');
+        if (!sessionData) return;
+        try {
+            const savedUser = JSON.parse(sessionData);
+            if (isStartup) {
+                this.user = savedUser;
+                this.onLoginSuccess();
+                return;
+            }
+            const users = store.data.users || [];
+            if (savedUser.username === 'admin' && !users.find(u => u.username === 'admin')) {
+                users.push({ username: 'admin', password: 'admin', role: 'admin', name: 'System Admin' });
+            }
+            const dbUser = users.find(u => u.username === savedUser.username);
+            if (!dbUser) { this.logout(); }
+            else { this.user = dbUser; this.applyPermissions(); }
+        } catch (e) { this.logout(); }
+    },
+    logout() {
+        this.user = null;
+        localStorage.removeItem('session_user');
+        document.querySelector('.app-container').style.display = 'none';
+        document.getElementById('login-screen').style.display = 'flex';
+        document.getElementById('login-form').reset();
+    },
+    onLoginSuccess() {
+        document.getElementById('login-screen').style.display = 'none';
+        document.querySelector('.app-container').style.display = 'flex';
+        document.querySelector('.user-profile .avatar').textContent = this.user.name.charAt(0).toUpperCase();
+        this.applyPermissions();
+        store.restore();
+    },
+    applyPermissions() {
+        const isAdmin = this.user.role === 'admin';
+        const settingsNavItem = document.querySelector('[data-view="settings"]');
+        if (settingsNavItem) settingsNavItem.style.display = isAdmin ? 'flex' : 'none';
+        document.body.classList.toggle('role-admin', isAdmin);
+        document.body.classList.toggle('role-user', !isAdmin);
+        const invAddSection = document.querySelector('.add-section');
+        if (invAddSection) invAddSection.style.display = isAdmin ? 'block' : 'none';
+        const splitView = document.querySelector('.split-view');
+        if (splitView) splitView.style.gridTemplateColumns = isAdmin ? '2fr 1fr' : '1fr';
+    },
+    isAdmin() { return this.user && this.user.role === 'admin'; }
+};
+
+// --- UI CONTROLLER ---
+const UI = {
+    state: { theme: 'light', reqSearch: '', invSearch: '' },
+    init() {
+        this.bindEvents();
+        this.loadTheme();
+
+        // Load Brand Name from Cache if available
+        const cachedName = localStorage.getItem('cachedAppName') || 'Label Store';
+        document.querySelectorAll('.brand span').forEach(el => el.textContent = cachedName);
+
+        Auth.init();
+    },
+    loadTheme() {
+        const stored = localStorage.getItem('theme') || 'light';
+        this.setTheme(stored);
+    },
+    setTheme(theme) {
+        this.state.theme = theme;
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        const icon = document.getElementById('theme-toggle').querySelector('ion-icon');
+        if (icon) icon.setAttribute('name', theme === 'dark' ? 'sunny-outline' : 'moon-outline');
+    },
+    applySettings() {
+        const settings = store.getSettings();
+        const brand = settings.appName || 'Label Store';
+        document.querySelectorAll('.brand span').forEach(el => el.textContent = brand);
+        document.getElementById('setting-app-name').value = brand;
+    },
+    bindEvents() {
+        document.getElementById('btn-connect-db').addEventListener('click', () => store.connect());
+        document.getElementById('btn-reload-db').addEventListener('click', () => {
+            !store.fileHandle ? store.connect() : store.load();
+        });
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            this.setTheme(this.state.theme === 'dark' ? 'light' : 'dark');
+        });
+        document.getElementById('settings-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            store.saveSettings({ appName: document.getElementById('setting-app-name').value });
+            alert('Settings Saved!');
+        });
+        document.querySelectorAll('.nav-item').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
+                document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+                link.classList.add('active');
+                const viewId = link.getAttribute('data-view');
+                document.getElementById(`view-${viewId}`).classList.add('active');
+                document.getElementById('page-title').textContent = link.textContent.trim();
+                // If switching to settings, refresh list
+                if (viewId === 'settings') this.renderSettings();
+            });
+        });
+        document.getElementById('req-search').addEventListener('input', (e) => {
+            this.state.reqSearch = e.target.value.toLowerCase();
+            this.renderRequisitions();
+        });
+        document.getElementById('inv-search').addEventListener('input', (e) => {
+            this.state.invSearch = e.target.value.toLowerCase();
+            this.renderInventory();
+        });
+        document.getElementById('add-label-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-label-id').value;
+            store.addOrUpdateLabel({
+                id: id || null,
+                name: document.getElementById('new-label-name').value,
+                packetSize: parseInt(document.getElementById('new-label-packet').value),
+                stock: parseInt(document.getElementById('new-label-stock').value)
+            });
+            e.target.reset();
+            document.getElementById('edit-label-id').value = '';
+            document.getElementById('btn-cancel-edit-label').style.display = 'none';
+        });
+        document.getElementById('btn-cancel-edit-label').addEventListener('click', (e) => {
+            document.getElementById('add-label-form').reset();
+            document.getElementById('edit-label-id').value = '';
+            e.target.style.display = 'none';
+        });
+        document.getElementById('user-form').addEventListener('submit', (e) => UI.handleUserSubmit(e));
+
+        // Line Management
+        document.getElementById('add-line-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-line-id').value;
+            store.addOrUpdateLine({
+                id: id || null,
+                name: document.getElementById('new-line-name').value,
+                inputMan: document.getElementById('new-line-man').value
+            });
+            e.target.reset();
+            document.getElementById('edit-line-id').value = '';
+            document.getElementById('btn-cancel-edit-line').style.display = 'none';
+        });
+        document.getElementById('btn-cancel-edit-line').addEventListener('click', (e) => {
+            document.getElementById('add-line-form').reset();
+            document.getElementById('edit-line-id').value = '';
+            e.target.style.display = 'none';
+        });
+
+        // Requisition Helpers
+        const labelSelect = document.getElementById('req-label-type');
+        const lineSelect = document.getElementById('req-line');
+        const updateBalance = () => UI.calcRequisition();
+
+        lineSelect.addEventListener('change', (e) => {
+            const lineName = e.target.value;
+            const line = store.getLineByName(lineName);
+            if (line) {
+                document.getElementById('req-man').value = line.inputMan;
+            }
+            updateBalance();
+        });
+
+        labelSelect.addEventListener('change', (e) => {
+            const label = store.getLabelById(e.target.value);
+            if (label) {
+                document.getElementById('req-packet-size').value = label.packetSize;
+                updateBalance();
+            }
+        });
+        ['req-line', 'req-packets-issued', 'req-requested', 'req-retail-pcs'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', updateBalance);
+                if (id === 'req-line') el.addEventListener('change', updateBalance);
+            }
+        });
+        document.getElementById('requisition-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            UI.handleRequisitionSubmit();
+        });
+    },
+
+    calcRequisition() {
+        const labelId = document.getElementById('req-label-type').value;
+        const lineNo = document.getElementById('req-line').value.trim();
+        const editId = document.getElementById('edit-req-id').value;
+        const packetSize = parseInt(document.getElementById('req-packet-size').value) || 0;
+        const packetsIssued = parseFloat(document.getElementById('req-packets-issued').value) || 0;
+        const retailPcs = parseInt(document.getElementById('req-retail-pcs').value) || 0;
+        const requested = parseInt(document.getElementById('req-requested').value) || 0;
+
+        const prevBalance = store.getLineBalance(lineNo, labelId, editId);
+        document.getElementById('req-prev-balance').value = prevBalance;
+        const totalIssued = Math.round(packetSize * packetsIssued) + retailPcs;
+        document.getElementById('req-issued-calc').value = totalIssued;
+        document.getElementById('req-balance').value = prevBalance + (totalIssued - requested);
+    },
+
+    async handleRequisitionSubmit() {
+        const id = document.getElementById('edit-req-id').value;
+        const balance = parseInt(document.getElementById('req-balance').value);
+
+        // Fun Alert logic omitted for brevity (keep standard flow)
+        // If you want it back, insert here. For now simpler flow:
+
+        const req = {
+            id: id || null,
+            reqNo: document.getElementById('req-no').value,
+            lineNo: document.getElementById('req-line').value,
+            inputMan: document.getElementById('req-man').value,
+            labelId: document.getElementById('req-label-type').value,
+            labelName: store.getLabelById(document.getElementById('req-label-type').value).name,
+            requestedQty: parseInt(document.getElementById('req-requested').value),
+            issuedQty: parseInt(document.getElementById('req-issued-calc').value),
+            balance: balance,
+            retailPcs: parseInt(document.getElementById('req-retail-pcs').value) || 0,
+            timestamp: new Date().toISOString()
+        };
+        await store.addRequisition(req);
+        document.getElementById('new-req-modal').classList.remove('open');
+        document.getElementById('requisition-form').reset();
+        document.getElementById('edit-req-id').value = '';
+    },
+
+    updateConnectionStatus(connected, permissionNeeded = false) {
+        const dot = document.getElementById('db-status-dot');
+        const text = document.getElementById('db-status-text');
+        const btn = document.getElementById('btn-connect-db');
+
+        // Reset styles
+        dot.style.backgroundColor = '';
+        dot.className = 'status-dot';
+
+        if (connected) {
+            dot.classList.add('connected');
+            // Show filename if available
+            const fileName = (store.fileHandle && store.fileHandle.name) ? store.fileHandle.name : 'Connected';
+            text.textContent = fileName;
+            text.title = fileName;
+
+            // Allow switching
+            btn.textContent = 'Switch';
+            btn.style.display = 'inline-block';
+        } else if (permissionNeeded) {
+            dot.style.backgroundColor = 'var(--warning-color)';
+            text.textContent = 'Auth Needed';
+            btn.textContent = 'Verify';
+            btn.style.display = 'inline-block';
+        } else {
+            dot.style.backgroundColor = 'var(--danger-color)';
+            text.textContent = 'Disconnected';
+            btn.textContent = 'Connect';
+            btn.style.display = 'inline-block';
+        }
+    },
+
+    renderAll() {
+        this.populateTypeDropdown();
+        this.renderDashboard();
+        this.renderInventory();
+        this.renderLines();
+        this.renderRequisitions();
+        this.renderSettings();
+    },
+
+    renderDashboard() {
+        const labels = store.getLabels();
+        const reqs = store.getRequisitions();
+
+        // Stats
+        document.getElementById('stat-total-labels').textContent = labels.length;
+        document.getElementById('stat-total-reqs').textContent = reqs.length;
+
+        // Top Label
+        if (reqs.length > 0) {
+            const counts = reqs.reduce((acc, r) => {
+                acc[r.labelName] = (acc[r.labelName] || 0) + 1;
+                return acc;
+            }, {});
+            const top = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
+            document.getElementById('stat-top-label').textContent = top;
+            document.getElementById('stat-top-label').title = top;
+        } else {
+            document.getElementById('stat-top-label').textContent = '-';
+        }
+
+        // 3. Render Chart (Weekly Activity)
+        this.renderChart(reqs);
+
+        // 4. Calculate Net Balances by LINE + LABEL for Insights
+        const balanceMap = {};
+        reqs.forEach(r => {
+            // Create composite key: "LineNo - LabelName"
+            const key = `${r.lineNo || 'N/A'} - ${r.labelName}`;
+            if (!balanceMap[key]) balanceMap[key] = { total: 0, lineNo: r.lineNo || 'N/A', labelName: r.labelName };
+            // RECALCULATE balance in real-time to ensure correctness
+            const actualBalance = (r.issuedQty || 0) - (r.requestedQty || 0);
+            balanceMap[key].total += actualBalance;
+        });
+
+        // Top Dues (Negative Balances) - Sorted Ascending (Most negative first)
+        const dues = Object.values(balanceMap)
+            .filter(item => item.total < 0)
+            .sort((a, b) => a.total - b.total)
+            .slice(0, 5);
+
+        // Top Advances (Positive Balances) - Sorted Descending (Highest first)
+        const advances = Object.values(balanceMap)
+            .filter(item => item.total > 0)
+            .sort((a, b) => b.total - a.total)
+            .slice(0, 5);
+
+        // Render Dues
+        document.getElementById('dashboard-due-tbody').innerHTML = dues.length ? dues.map(item => `
+            <tr>
+                <td style="font-weight: 500;">${item.lineNo} - ${item.labelName}</td>
+                <td style="text-align: right; color: var(--danger-color); font-weight: 700;">${formatNum(item.total)}</td>
+            </tr>
+        `).join('') : '<tr><td colspan="2" style="text-align:center; color: var(--text-muted);">No Shortages</td></tr>';
+
+        // Render Advances
+        document.getElementById('dashboard-advance-tbody').innerHTML = advances.length ? advances.map(item => `
+            <tr>
+                <td style="font-weight: 500;">${item.lineNo} - ${item.labelName}</td>
+                <td style="text-align: right; color: var(--success-color); font-weight: 700;">+${formatNum(item.total)}</td>
+            </tr>
+        `).join('') : '<tr><td colspan="2" style="text-align:center; color: var(--text-muted);">No Excess</td></tr>';
+
+        // NEW: Label Wise Total Issued
+        const labelTotals = {};
+        reqs.forEach(r => {
+            if (!r.labelName) return;
+            labelTotals[r.labelName] = (labelTotals[r.labelName] || 0) + (r.issuedQty || 0);
+        });
+        const grandTotalIssued = Object.values(labelTotals).reduce((a, b) => a + b, 0);
+
+        const labelStats = Object.keys(labelTotals).map(name => ({
+            name,
+            total: labelTotals[name],
+            pct: grandTotalIssued > 0 ? ((labelTotals[name] / grandTotalIssued) * 100).toFixed(1) : 0
+        })).sort((a, b) => b.total - a.total);
+
+        document.getElementById('dashboard-label-totals-tbody').innerHTML = labelStats.length ? labelStats.map(item => `
+            <tr>
+                <td style="font-weight: 500;">${item.name}</td>
+                <td style="text-align: right; font-weight: 600;">${formatNum(item.total)}</td>
+                 <td style="text-align: right; color: var(--text-muted);">${item.pct}%</td>
+            </tr>
+        `).join('') : '<tr><td colspan="3" style="text-align:center; color: var(--text-muted);">No Data</td></tr>';
+
+        // 5. Recent Table
+        const recent = reqs.slice(0, 5);
+        document.getElementById('dashboard-recent-tbody').innerHTML = recent.map(r => `
+            <tr>
+                <td>${r.reqNo}</td>
+                <td>${new Date(r.timestamp).toLocaleDateString()}</td>
+                <td>${r.inputMan}</td>
+                <td>${r.labelName}</td>
+                <td>${formatNum(r.issuedQty)}</td>
+                <td style="color: ${r.balance < 0 ? 'var(--danger-color)' : 'var(--success-color)'}; font-weight:600;">
+                    ${formatNum(r.balance)}
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    renderChart(reqs) {
+        const days = 7;
+        const data = {};
+        const labels = [];
+        for (let i = days - 1; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const key = d.toLocaleDateString('en-US', { weekday: 'short' });
+            data[key] = { count: 0, dateKey: d.toISOString().split('T')[0] };
+            labels.push(key);
+        }
+        reqs.forEach(r => {
+            if (!r.timestamp) return;
+            const ds = r.timestamp.split('T')[0];
+            const k = Object.keys(data).find(key => data[key].dateKey === ds);
+            if (k) data[k].count++;
+        });
+        const max = Math.max(...Object.values(data).map(d => d.count), 5);
+        document.getElementById('activity-chart').innerHTML = labels.map(day => {
+            const pct = (data[day].count / max) * 100;
+            return `
+                <div class="bar-group">
+                    <div class="bar-value">${data[day].count}</div>
+                    <div class="bar" style="height: ${pct}%;"></div>
+                    <div class="bar-label">${day}</div>
+                </div>`;
+        }).join('');
+    },
+
+    renderInventory() {
+        const list = store.getLabels().filter(l => l.name.toLowerCase().includes(this.state.invSearch));
+        document.getElementById('inventory-tbody').innerHTML = list.map(l => `
+            <tr>
+                <td>${l.name}</td>
+                <td>${l.packetSize}</td>
+                <td>${formatNum(l.stock)}</td>
+                <td>
+                    <button class="action-btn" onclick="UI.editLabel('${l.id}')"><ion-icon name="create-outline"></ion-icon></button>
+                    <button class="action-btn delete" onclick="store.deleteLabel('${l.id}')"><ion-icon name="trash-outline"></ion-icon></button>
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    renderRequisitions() {
+        const s = this.state.reqSearch;
+        const list = store.getRequisitions().filter(r =>
+            (r.reqNo || '').toLowerCase().includes(s) || (r.inputMan || '').toLowerCase().includes(s) ||
+            (r.labelName || '').toLowerCase().includes(s) || (r.lineNo || '').toLowerCase().includes(s)
+        );
+        document.getElementById('requisitions-tbody').innerHTML = list.map(r => `
+            <tr>
+                <td>${r.reqNo}</td>
+                <td>${r.lineNo || '-'}</td>
+                <td>${r.inputMan}</td>
+                <td>${r.labelName}</td>
+                <td>${new Date(r.timestamp).toLocaleDateString()}</td>
+                <td>${r.requestedQty}</td>
+                <td>${r.issuedQty}</td>
+                <td style="color: ${r.balance < 0 ? 'var(--danger-color)' : 'var(--success-color)'}">${r.balance}</td>
+                <td>
+                     <button class="action-btn delete" onclick="store.deleteRequisition('${r.id}')"><ion-icon name="trash-outline"></ion-icon></button>
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    renderSettings() {
+        if (Auth.isAdmin()) {
+            const tbody = document.getElementById('users-tbody');
+            if (tbody) {
+                tbody.innerHTML = store.getUsers().map(u => `
+                    <tr>
+                        <td>${u.username}</td>
+                        <td>${u.name}</td>
+                        <td><span style="padding: 2px 8px; border-radius: 4px; background: ${u.role === 'admin' ? 'var(--primary-color)' : '#9ca3af'}; color: #fff; font-size: 12px;">${u.role.toUpperCase()}</span></td>
+                        <td>
+                            <button class="action-btn" title="Edit" onclick="UI.openUserModal('${u.username}')"><ion-icon name="create-outline"></ion-icon></button>
+                            <button class="action-btn" title="Reset PW" onclick="UI.resetUserPassword('${u.username}')"><ion-icon name="key-outline"></ion-icon></button>
+                            ${u.username !== 'admin' ? `<button class="action-btn delete" onclick="UI.deleteUser('${u.username}')"><ion-icon name="trash-outline"></ion-icon></button>` : ''}
+                        </td>
+                    </tr>`).join('');
+            }
+        }
+    },
+
+    openUserModal(username = null) {
+        const modal = document.getElementById('user-modal');
+        const form = document.getElementById('user-form');
+        form.reset();
+        document.getElementById('edit-user-origin-name').value = '';
+        if (username) {
+            const user = store.getUsers().find(u => u.username === username);
+            if (!user) return;
+            document.getElementById('user-modal-title').textContent = 'Edit User';
+            document.getElementById('user-username').value = user.username;
+            document.getElementById('user-username').readOnly = true;
+            document.getElementById('user-disp-name').value = user.name;
+            document.getElementById('user-role').value = user.role;
+            document.getElementById('user-pass-group').style.display = 'none';
+            document.getElementById('user-password').required = false;
+        } else {
+            document.getElementById('user-modal-title').textContent = 'Add User';
+            document.getElementById('user-username').readOnly = false;
+            document.getElementById('user-pass-group').style.display = 'block';
+            document.getElementById('user-password').required = true;
+        }
+        modal.classList.add('open');
+    },
+
+    async handleUserSubmit(e) {
+        e.preventDefault();
+        const isEdit = document.getElementById('user-username').readOnly;
+        const username = document.getElementById('user-username').value;
+        const name = document.getElementById('user-disp-name').value;
+        const role = document.getElementById('user-role').value;
+        if (isEdit) {
+            await store.updateUser({ username, name, role });
+        } else {
+            const password = document.getElementById('user-password').value;
+            if (await store.addUser({ username, name, role, password })) { }
+        }
+        document.getElementById('user-modal').classList.remove('open');
+        this.renderSettings();
+    },
+    async deleteUser(username) {
+        if (await store.deleteUser(username)) this.renderSettings();
+    },
+    async resetUserPassword(username) {
+        const newPass = prompt(`Enter new password for ${username}:`);
+        if (newPass) {
+            await store.updateUser({ username, password: newPass });
+            alert('Password updated!');
+        }
+    },
+    populateTypeDropdown() {
+        const select = document.getElementById('req-label-type');
+        const val = select.value;
+        select.innerHTML = '<option value="">Select Label...</option>' +
+            store.getLabels().map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+        select.value = val;
+    },
+    editLabel(id) {
+        const label = store.getLabelById(id);
+        if (!label) return;
+        document.getElementById('edit-label-id').value = label.id;
+        document.getElementById('new-label-name').value = label.name;
+        document.getElementById('new-label-packet').value = label.packetSize;
+        document.getElementById('new-label-stock').value = label.stock;
+        document.getElementById('btn-save-label').textContent = 'Update Label';
+        document.getElementById('btn-cancel-edit-label').style.display = 'block';
+    },
+
+    renderLines() {
+        const list = store.getLines();
+        document.getElementById('lines-tbody').innerHTML = list.map(l => `
+            <tr>
+                <td>${l.name}</td>
+                <td>${l.inputMan}</td>
+                <td>
+                    <button class="action-btn" onclick="UI.editLine('${l.id}')"><ion-icon name="create-outline"></ion-icon></button>
+                    <button class="action-btn delete" onclick="store.deleteLine('${l.id}')"><ion-icon name="trash-outline"></ion-icon></button>
+                </td>
+            </tr>
+        `).join('');
+        this.populateLineDropdown(); // Update the dropdown whenever we render also
+    },
+
+    editLine(id) {
+        const line = store.getLineById(id);
+        if (!line) return;
+        document.getElementById('edit-line-id').value = line.id;
+        document.getElementById('new-line-name').value = line.name;
+        document.getElementById('new-line-man').value = line.inputMan;
+        document.getElementById('btn-save-line').textContent = 'Update Line';
+        document.getElementById('btn-cancel-edit-line').style.display = 'block';
+    },
+
+    populateLineDropdown() {
+        const select = document.getElementById('req-line');
+        const currentVal = select.value;
+        const lines = store.getLines();
+        const opts = lines.map(l => `<option value="${l.name}">${l.name}</option>`).join('');
+        select.innerHTML = '<option value="">Select Line...</option>' + opts;
+        select.value = currentVal; // Restore selection if valid
+    },
+
+    exportRequisitionsCSV() {
+        const reqs = store.getRequisitions();
+        if (reqs.length === 0) {
+            alert('No data to export.');
+            return;
+        }
+        const headers = ['Req No', 'Line No', 'Input Man', 'Label', 'Date', 'Requested', 'Issued', 'Balance'];
+        let csv = headers.join(',') + '\n';
+        reqs.forEach(r => {
+            const row = [
+                r.reqNo,
+                r.lineNo || '',
+                r.inputMan,
+                r.labelName,
+                new Date(r.timestamp).toLocaleDateString(),
+                r.requestedQty,
+                r.issuedQty,
+                r.balance
+            ].map(val => `"${val}"`); // Quote values to handle commas
+            csv += row.join(',') + '\n';
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Requisitions_${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+    }
+};
+
+window.UI = UI;
+window.store = store;
+document.addEventListener('DOMContentLoaded', () => UI.init());

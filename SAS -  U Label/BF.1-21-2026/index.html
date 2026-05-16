@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Label Store ERP</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="./logo.png">
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Ionicons -->
+    <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+</head>
+
+<body>
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-overlay">
+        <div class="login-card">
+            <div class="brand" style="justify-content: center; padding-bottom: 0;">
+                <ion-icon name="pricetags"></ion-icon>
+                <span>Label Store</span>
+            </div>
+            <h3 style="text-align: center; margin-bottom: 2rem; color: var(--text-muted); font-size: 1rem;">Sign In to
+                Continue</h3>
+            <form id="login-form">
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="login-username" required placeholder="Enter username">
+                </div>
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label>Password</label>
+                    <input type="password" id="login-password" required placeholder="Enter password">
+                </div>
+                <button type="submit" class="btn btn-primary full-width" style="margin-top: 2rem;">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="app-container" style="display: none;">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <ion-icon name="pricetags"></ion-icon>
+                <span>Label Store</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-view="dashboard">
+                    <ion-icon name="grid-outline"></ion-icon>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" class="nav-item" data-view="requisitions">
+                    <ion-icon name="document-text-outline"></ion-icon>
+                    <span>Requisitions</span>
+                </a>
+                <a href="#" class="nav-item" data-view="inventory">
+                    <ion-icon name="layers-outline"></ion-icon>
+                    <span>Inventory</span>
+                </a>
+                <a href="#" class="nav-item" data-view="lines">
+                    <ion-icon name="git-branch-outline"></ion-icon>
+                    <span>Lines</span>
+                </a>
+                <a href="#" class="nav-item" data-view="settings">
+                    <ion-icon name="settings-outline"></ion-icon>
+                    <span>Settings</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <button id="theme-toggle" class="theme-toggle" title="Toggle Dark Mode">
+                    <ion-icon name="moon-outline"></ion-icon>
+                </button>
+                <button id="btn-logout" class="theme-toggle" title="Logout" style="color: var(--danger-color);">
+                    <ion-icon name="log-out-outline"></ion-icon>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <h2 id="page-title">Dashboard</h2>
+                <div class="user-profile">
+                    <div class="connection-status">
+                        <div id="db-status-dot" class="status-dot"></div>
+                        <span id="db-status-text">Disconnected</span>
+                        <button id="btn-connect-db" class="btn btn-secondary"
+                            style="padding: 4px 12px; font-size: 12px; margin-top:0;">Connect</button>
+                    </div>
+                    <div class="avatar">A</div>
+                </div>
+            </header>
+
+            <!-- Views Container -->
+            <div id="view-container">
+                <!-- Dashboard View -->
+                <div id="view-dashboard" class="view-section active">
+                    <div class="action-bar" style="justify-content: flex-end;">
+                        <button class="btn btn-primary"
+                            onclick="document.getElementById('new-req-modal').classList.add('open')">
+                            <ion-icon name="add-outline"></ion-icon> New Requisition
+                        </button>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="icon-box blue"><ion-icon name="cube-outline"></ion-icon></div>
+                            <div class="info">
+                                <h3>Total Labels</h3>
+                                <p id="stat-total-labels">0</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="icon-box green"><ion-icon name="swap-horizontal-outline"></ion-icon></div>
+                            <div class="info">
+                                <h3>Total Requisitions</h3>
+                                <p id="stat-total-reqs">0</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="icon-box purple"><ion-icon name="trophy-outline"></ion-icon></div>
+                            <div class="info">
+                                <h3>Top Label</h3>
+                                <p id="stat-top-label"
+                                    style="font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px;">
+                                    -</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Label Wise Total Issued Section -->
+                    <div class="card" style="margin-bottom: 2rem; padding: 1.5rem;">
+                        <h3 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--primary-color);">
+                            <ion-icon name="stats-chart-outline" style="vertical-align: text-bottom;"></ion-icon>
+                            Label Wise Total Issued
+                        </h3>
+                        <div class="table-container"
+                            style="box-shadow: none; border: none; background: transparent; max-height: 300px; overflow-y: auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Label Name</th>
+                                        <th style="text-align: right;">Total Issued</th>
+                                        <th style="text-align: right;">% of Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-label-totals-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+
+
+                    <!-- Insights Section -->
+                    <div class="split-view" style="margin-bottom: 2rem;">
+                        <!-- Top Dues (Shortages) -->
+                        <div class="card" style="padding: 1.5rem;">
+                            <h3 style="font-size: 1rem; color: var(--danger-color); margin-bottom: 1rem;">
+                                <ion-icon name="trending-down-outline" style="vertical-align: text-bottom;"></ion-icon>
+                                Top Shortages (Due)
+                            </h3>
+                            <div class="table-container"
+                                style="box-shadow: none; border: none; background: transparent;">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Label</th>
+                                            <th style="text-align: right;">Shortage</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dashboard-due-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Top Advances (Excess) -->
+                        <div class="card" style="padding: 1.5rem;">
+                            <h3 style="font-size: 1rem; color: var(--success-color); margin-bottom: 1rem;">
+                                <ion-icon name="trending-up-outline" style="vertical-align: text-bottom;"></ion-icon>
+                                Top Excess (Advance)
+                            </h3>
+                            <div class="table-container"
+                                style="box-shadow: none; border: none; background: transparent;">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Label</th>
+                                            <th style="text-align: right;">Excess</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dashboard-advance-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="recent-activity-section">
+                        <h3 style="margin: 0 0 1rem 0; font-size: 1.1rem;">Recent Requisitions</h3>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Req No</th>
+                                        <th>Date</th>
+                                        <th>Input Man</th>
+                                        <th>Label</th>
+                                        <th>Issued</th>
+                                        <th>Balance</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-recent-tbody">
+                                    <!-- Dynamic Content -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Chart Section -->
+                    <div class="chart-card">
+                        <h3>Weekly Activity (Requisitions)</h3>
+                        <div id="activity-chart" class="bar-chart">
+                            <!-- Bars injected by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Requisitions View -->
+                <div id="view-requisitions" class="view-section">
+                    <div class="action-bar">
+                        <h3>Requisitions</h3>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-secondary" onclick="UI.exportRequisitionsCSV()">
+                                <ion-icon name="cloud-download-outline"></ion-icon> Export CSV
+                            </button>
+                            <button class="btn btn-primary"
+                                onclick="document.getElementById('new-req-modal').classList.add('open')">
+                                <ion-icon name="add-outline"></ion-icon> New Requisition
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Bar -->
+                    <div class="filter-bar">
+                        <input type="text" id="req-search" class="search-input"
+                            placeholder="Search by Req No, Line, Name, Label...">
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Req No</th>
+                                    <th>Line No</th>
+                                    <th>Input Man</th>
+                                    <th>Label</th>
+                                    <th>Date</th>
+                                    <th>Requested</th>
+                                    <th>Issued</th>
+                                    <th>Balance</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="requisitions-tbody">
+                                <!-- Dynamic Content -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Inventory View -->
+                <div id="view-inventory" class="view-section">
+                    <div class="split-view">
+                        <div class="list-section">
+                            <div class="action-bar">
+                                <h3>Current Stock</h3>
+                            </div>
+                            <!-- Filter Bar -->
+                            <div class="filter-bar">
+                                <input type="text" id="inv-search" class="search-input"
+                                    placeholder="Search Label Name...">
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Label Name</th>
+                                            <th>Packet Size</th>
+                                            <th>Stock Qty</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="inventory-tbody">
+                                        <!-- Dynamic Content -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="add-section sidebar-card">
+                            <h3>Add/Update Label</h3>
+                            <form id="add-label-form">
+                                <input type="hidden" id="edit-label-id">
+                                <div class="form-group">
+                                    <label>Label Name</label>
+                                    <input type="text" id="new-label-name" required>
+                                </div>
+                                <div class="form-group" style="margin-top: 1rem;">
+                                    <label>Packet Size</label>
+                                    <input type="number" id="new-label-packet" required min="1">
+                                </div>
+                                <div class="form-group" style="margin-top: 1rem;">
+                                    <label>Stock</label>
+                                    <input type="number" id="new-label-stock" required min="0">
+                                </div>
+                                <button type="submit" id="btn-save-label" class="btn btn-secondary full-width"
+                                    style="margin-top: 1.5rem;">Add/Update Label</button>
+                                <button type="button" id="btn-cancel-edit-label" class="btn full-width"
+                                    style="display:none; margin-top:0.5rem; border: 1px solid var(--border-color);">Cancel
+                                    Edit</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lines View -->
+                <div id="view-lines" class="view-section">
+                    <div class="split-view">
+                        <div class="list-section">
+                            <div class="action-bar">
+                                <h3>Manage Lines</h3>
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Line Name</th>
+                                            <th>Input Man Name</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="lines-tbody">
+                                        <!-- Dynamic Content -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="add-section sidebar-card">
+                            <h3>Add/Update Line</h3>
+                            <form id="add-line-form">
+                                <input type="hidden" id="edit-line-id">
+                                <div class="form-group">
+                                    <label>Line Name/No</label>
+                                    <input type="text" id="new-line-name" required placeholder="e.g. Line 1">
+                                </div>
+                                <div class="form-group" style="margin-top: 1rem;">
+                                    <label>Input Man</label>
+                                    <input type="text" id="new-line-man" required placeholder="Name">
+                                </div>
+                                <button type="submit" id="btn-save-line" class="btn btn-secondary full-width"
+                                    style="margin-top: 1.5rem;">Add/Update Line</button>
+                                <button type="button" id="btn-cancel-edit-line" class="btn full-width"
+                                    style="display:none; margin-top:0.5rem; border: 1px solid var(--border-color);">Cancel
+                                    Edit</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Settings View -->
+                <div id="view-settings" class="view-section">
+                    <h3>System Settings</h3>
+
+                    <div class="card">
+                        <h4>General Configuration</h4>
+                        <form id="settings-form" style="margin-top: 1rem;">
+                            <div class="form-group">
+                                <label>Application Name (Brand)</label>
+                                <input type="text" id="setting-app-name" placeholder="e.g. Label Store">
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="margin-top: 1.5rem;">Save
+                                Settings</button>
+                        </form>
+                    </div>
+
+                    <!-- User Management Section (Admin Only) -->
+                    <div class="card">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <h4 style="margin: 0;">User Management</h4>
+                            <button class="btn btn-success" onclick="UI.openUserModal()">
+                                <ion-icon name="person-add-outline"></ion-icon> Add User
+                            </button>
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Display Name</th>
+                                        <th>Role</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-tbody">
+                                    <!-- Users populated here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h4>Data Management</h4>
+                        <p style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.875rem;">
+                            Manage your database connection. Since we use the local `data.json`, you must authorize
+                            access on every session.
+                        </p>
+                        <div class="button-group">
+                            <button id="btn-reload-db" class="btn btn-primary">
+                                <ion-icon name="refresh-outline"></ion-icon> Reload from Disk
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- New Requisition Modal -->
+    <div id="new-req-modal" class="modal-overlay">
+        <div class="modal">
+            <h3>New Requisition</h3>
+            <form id="requisition-form">
+                <input type="hidden" id="edit-req-id">
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Requisition No</label>
+                        <input type="text" id="req-no" required placeholder="REQ-...">
+                    </div>
+                    <div class="form-group">
+                        <label>Line No</label>
+                        <select id="req-line" required>
+                            <option value="">Select Line...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Input Man</label>
+                        <input type="text" id="req-man" required placeholder="Name">
+                    </div>
+                    <div class="form-group">
+                        <label>Label Type</label>
+                        <select id="req-label-type" required>
+                            <option value="">Select Label...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Packet Size</label>
+                        <input type="number" id="req-packet-size" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Req Qty</label>
+                        <input type="number" id="req-requested" required min="1">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Pkts Issued</label>
+                        <input type="number" id="req-packets-issued" required min="0" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label>Retail Pcs (+)</label>
+                        <input type="number" id="req-retail-pcs" min="0" value="0">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group full-span" style="grid-column: span 2;">
+                        <label>Total Issued Qty (Calc)</label>
+                        <input type="number" id="req-issued-calc" readonly style="font-weight: 700;">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Prev Balance (Line)</label>
+                        <input type="number" id="req-prev-balance" readonly value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Current Balance</label>
+                        <input type="number" id="req-balance" readonly>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary full-width">Save Requisition</button>
+                    <button type="button" class="btn btn-secondary full-width" style="margin-top:0;"
+                        onclick="document.getElementById('new-req-modal').classList.remove('open')">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Fun Alert Modal -->
+    <div id="fun-modal" class="modal-overlay">
+        <div class="modal" style="text-align: center; max-width: 400px;">
+            <h3 id="fun-title">Awesome!</h3>
+            <img id="fun-image" src="./logo.png" alt="Fun Image" class="fun-logo"
+                style="max-width: 150px; margin: 1rem auto; display:block;">
+            <p id="fun-message" style="margin-bottom: 2rem; color: var(--text-secondary);">Positive balance detected!
+                Save this amazing requisition?</p>
+            <div class="form-actions" style="justify-content: center;">
+                <button id="btn-fun-confirm" class="btn btn-primary">OH YEAH! (OK)</button>
+                <button id="btn-fun-cancel" class="btn btn-secondary" style="margin-top:0;">Nah (Cancel)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Modal (Add/Edit) -->
+    <div id="user-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 500px;">
+            <h3 id="user-modal-title">Add User</h3>
+            <form id="user-form">
+                <input type="hidden" id="edit-user-origin-name">
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="user-username" required>
+                    <p class="hint" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">Unique
+                        identifier for login.</p>
+                </div>
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label>Display Name</label>
+                    <input type="text" id="user-disp-name" required>
+                </div>
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label>Role</label>
+                    <select id="user-role" required>
+                        <option value="user">User (Restricted)</option>
+                        <option value="admin">Admin (Full Access)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="user-pass-group" style="margin-top: 1rem;">
+                    <label>Password</label>
+                    <input type="password" id="user-password" required placeholder="Initial password">
+                </div>
+                <div class="form-actions" style="justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" style="margin-top:0;"
+                        onclick="document.getElementById('user-modal').classList.remove('open')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>

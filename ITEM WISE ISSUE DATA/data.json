@@ -1,0 +1,188 @@
+{
+  "users": [
+    {
+      "id": "admin",
+      "password": "admin",
+      "name": "Super Admin",
+      "role": "admin",
+      "department": "ADMIN"
+    },
+    {
+      "id": "master",
+      "password": "master",
+      "name": "Store Manager",
+      "role": "user",
+      "department": "LABEL"
+    },
+    {
+      "id": "fabric",
+      "password": "fabric",
+      "name": "Fabric In-charge",
+      "role": "user",
+      "department": "FABRIC"
+    }
+  ],
+  "items": [
+    {
+      "id": "item_1778664394643",
+      "mrrNo": "N/A",
+      "supplier": "ITL",
+      "buyer": "NEXT",
+      "style": "587923",
+      "po": "KA8795304",
+      "color": "N/A",
+      "department": "LABEL",
+      "sizes": {
+        "28S": {
+          "order": 0,
+          "receive": 174,
+          "packet": 0,
+          "actual": 0
+        },
+        "30S": {
+          "order": 0,
+          "receive": 569,
+          "packet": 0,
+          "actual": 0
+        },
+        "32S": {
+          "order": 0,
+          "receive": 1123,
+          "packet": 0,
+          "actual": 0
+        },
+        "34S": {
+          "order": 0,
+          "receive": 1006,
+          "packet": 0,
+          "actual": 0
+        },
+        "36S": {
+          "order": 0,
+          "receive": 617,
+          "packet": 0,
+          "actual": 0
+        },
+        "38S": {
+          "order": 0,
+          "receive": 186,
+          "packet": 0,
+          "actual": 0
+        },
+        "28R": {
+          "order": 0,
+          "receive": 119,
+          "packet": 0,
+          "actual": 0
+        },
+        "30R": {
+          "order": 0,
+          "receive": 637,
+          "packet": 0,
+          "actual": 0
+        },
+        "32R": {
+          "order": 0,
+          "receive": 1575,
+          "packet": 0,
+          "actual": 0
+        },
+        "34R": {
+          "order": 0,
+          "receive": 1550,
+          "packet": 0,
+          "actual": 0
+        },
+        "36R": {
+          "order": 0,
+          "receive": 1002,
+          "packet": 0,
+          "actual": 0
+        },
+        "38R": {
+          "order": 0,
+          "receive": 635,
+          "packet": 0,
+          "actual": 0
+        },
+        "40R": {
+          "order": 0,
+          "receive": 109,
+          "packet": 0,
+          "actual": 0
+        },
+        "30L": {
+          "order": 0,
+          "receive": 117,
+          "packet": 0,
+          "actual": 0
+        },
+        "32L": {
+          "order": 0,
+          "receive": 497,
+          "packet": 0,
+          "actual": 0
+        },
+        "34L": {
+          "order": 0,
+          "receive": 521,
+          "packet": 0,
+          "actual": 0
+        },
+        "36L": {
+          "order": 0,
+          "receive": 354,
+          "packet": 0,
+          "actual": 0
+        },
+        "38L": {
+          "order": 0,
+          "receive": 239,
+          "packet": 0,
+          "actual": 0
+        },
+        "40L": {
+          "order": 0,
+          "receive": 10,
+          "packet": 0,
+          "actual": 0
+        }
+      },
+      "timestamp": "2026-05-13T09:26:34.648Z"
+    }
+  ],
+  "issues": [
+    {
+      "id": "issue_1778665266333",
+      "reqNo": "22297",
+      "lineNo": "F1",
+      "itemId": "item_1778664394643",
+      "style": "587923",
+      "po": "KA8795304",
+      "department": "ADMIN",
+      "sizeWiseQty": {
+        "30S": 72,
+        "32S": 72,
+        "34S": 72,
+        "36S": 72,
+        "30R": 72,
+        "32R": 144,
+        "34R": 72,
+        "36R": 72,
+        "38R": 72,
+        "32L": 72,
+        "34L": 72
+      },
+      "totalQty": 864,
+      "date": "5/13/2026",
+      "status": "active"
+    }
+  ],
+  "departments": [
+    "LABEL",
+    "FABRIC",
+    "TRIMS",
+    "FINISHING",
+    "PACKING"
+  ]
+}

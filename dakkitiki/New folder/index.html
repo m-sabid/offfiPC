@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dakki ERP - Material Receipt Report System</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PapaParse for CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="theme-blue">
+    <!-- Splash Screen / Database Connection -->
+    <div id="splash-screen" class="overlay">
+        <div class="glass-card splash-content">
+            <div class="logo-container">
+                <i class="fas fa-database fa-3x"></i>
+                <h1>MRR ERP</h1>
+            </div>
+            <p>Select your <code>data.json</code> file to synchronize with the local database.</p>
+            <button id="btn-connect-db" class="btn-primary">
+                <i class="fas fa-plug"></i> Connect Database
+            </button>
+            <button id="btn-demo" class="btn-secondary" style="margin-top:12px;width:100%">
+                <i class="fas fa-flask"></i> Try Demo Mode
+            </button>
+            <div id="db-status" class="status-msg"></div>
+        </div>
+    </div>
+
+    <!-- Login Overlay -->
+    <div id="login-screen" class="overlay hidden">
+        <div class="glass-card login-content">
+            <h2 class="mb-20">Welcome Back</h2>
+            <form id="login-form">
+                <div class="input-group mb-20 text-left">
+                    <label for="username"><i class="fas fa-user-circle"></i> Username</label>
+                    <input type="text" id="username" required placeholder="Enter username">
+                </div>
+                <div class="input-group mb-20 text-left">
+                    <label for="password"><i class="fas fa-lock"></i> Password</label>
+                    <input type="password" id="password" required placeholder="Enter password">
+                </div>
+                <button type="submit" class="btn-primary">
+                    <i class="fas fa-sign-in-alt"></i> Login to System
+                </button>
+            </form>
+            <div id="login-error" class="error-msg hidden"></div>
+        </div>
+    </div>
+
+    <div id="app-shell" class="app-shell hidden">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img id="app-logo" src="https://via.placeholder.com/40" alt="Logo">
+                <span id="app-name">MRR ERP</span> 
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-link active" data-view="dashboard">
+                    <i class="fas fa-chart-line"></i> Dashboard
+                </a>
+                <a href="#mrr-entry" class="nav-link" data-view="mrr-entry">
+                    <i class="fas fa-file-invoice"></i> MRR Entry
+                </a>
+                <a href="#mrr-logs" class="nav-link" data-view="mrr-logs">
+                    <i class="fas fa-list-ul"></i> MRR Logs
+                </a>
+                <a href="#reports" class="nav-link" data-view="reports">
+                    <i class="fas fa-file-contract"></i> Reports
+                </a>
+                <a href="#approvals" class="nav-link hidden" data-view="approvals" id="nav-approvals">
+                    <i class="fas fa-check-circle"></i> Pending Approvals
+                    <span class="badge" id="approvals-count">0</span>
+                </a>
+                <a href="#master-data" class="nav-link" data-view="master-data">
+                    <i class="fas fa-database"></i> Master Data
+                </a>
+                <a href="#settings" class="nav-link" data-view="settings">
+                    <i class="fas fa-cog"></i> Settings
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="user-role-icon">M</div>
+                    <div class="user-details">
+                        <span id="current-username">Master</span>
+                        <span id="current-role">Master Account</span>
+                    </div>
+                </div>
+                <button id="btn-logout" class="sidebar-logout-btn" title="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <h2 id="view-title">Dashboard</h2>
+                <div class="top-bar-actions">
+                    <div id="digital-clock" class="digital-clock">00:00:00 AM</div>
+                    <div id="sync-pending-indicator" class="sync-indicator"
+                        style="display:none; color:var(--warning); margin-right:12px; font-size:0.85rem; font-weight:600;">
+                        <i class="fas fa-exclamation-circle"></i> Unsaved Changes
+                    </div>
+                    <button type="button" id="btn-sync" class="btn-primary"
+                        style="padding: 8px 14px; width: auto; font-size: 0.85rem; background: var(--warning); color: #000; border: none; border-radius: 8px;">
+                        <i class="fas fa-save"></i> Sync to JSON
+                    </button>
+                    <button type="button" id="btn-open-profile" class="profile-trigger" aria-label="Open profile">
+                        <div class="user-avatar profile-trigger-avatar" id="topbar-profile-avatar">M</div>
+                        <div class="profile-trigger-details">
+                            <span id="topbar-display-name">Master</span>
+                            <span id="topbar-username">@master</span>
+                        </div>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section id="view-dashboard" class="view active">
+                <div class="dashboard-header">
+                    <div class="header-text">
+                        <h2>Analytics Overview</h2>
+                        <p>Real-time data from your ERP system</p>
+                    </div>
+                    <div class="header-actions">
+                        <div class="sync-badge">
+                            <div class="pulse-dot"></div>
+                            <span class="badge-text">DATABASE LIVE</span>
+                            <span class="badge-divider">|</span>
+                            <span class="badge-time" id="sync-time">Just now</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-grid-v2">
+                    <div class="stat-card-v2 blue">
+                        <div class="stat-content">
+                            <span class="stat-label">Total Quantity</span>
+                            <h3 id="stat-total-qty">0</h3>
+                            <span class="stat-trend"><i class="fas fa-arrow-up"></i> All time</span>
+                        </div>
+                        <div class="stat-icon-v2"><i class="fas fa-cubes"></i></div>
+                    </div>
+                    <div class="stat-card-v2 green">
+                        <div class="stat-content">
+                            <span class="stat-label">Total MRRs</span>
+                            <h3 id="stat-total-mrr">0</h3>
+                            <span class="stat-trend"><i class="fas fa-file-invoice"></i> Registered</span>
+                        </div>
+                        <div class="stat-icon-v2"><i class="fas fa-shipping-fast"></i></div>
+                    </div>
+                    <div class="stat-card-v2 purple">
+                        <div class="stat-content">
+                            <span class="stat-label">This Month</span>
+                            <h3 id="stat-this-month">0</h3>
+                            <span class="stat-trend"><i class="fas fa-calendar-alt"></i> New entries</span>
+                        </div>
+                        <div class="stat-icon-v2"><i class="fas fa-chart-line"></i></div>
+                    </div>
+                    <div class="stat-card-v2 orange">
+                        <div class="stat-content">
+                            <span class="stat-label">Pending</span>
+                            <h3 id="stat-pending">0</h3>
+                            <span class="stat-trend"><i class="fas fa-clock"></i> Waiting</span>
+                        </div>
+                        <div class="stat-icon-v2"><i class="fas fa-hourglass-half"></i></div>
+                    </div>
+                </div>
+
+                <div class="insight-strip">
+                    <div class="insight-chip">
+                        <span class="insight-label">Today Qty</span>
+                        <strong id="insight-today-qty">0</strong>
+                    </div>
+                    <div class="insight-chip">
+                        <span class="insight-label">Active Buyers (30d)</span>
+                        <strong id="insight-active-buyers">0</strong>
+                    </div>
+                    <div class="insight-chip">
+                        <span class="insight-label">Active Suppliers (30d)</span>
+                        <strong id="insight-active-suppliers">0</strong>
+                    </div>
+                    <div class="insight-chip">
+                        <span class="insight-label">Top Buyer</span>
+                        <strong id="insight-top-buyer">-</strong>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="glass-card dashboard-main-chart">
+                        <div class="card-header">
+                            <h3><i class="fas fa-chart-bar"></i> Item Volume (Current Month)</h3>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-items"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="glass-card dashboard-side-chart dashboard-supplier-card">
+                        <div class="card-header">
+                            <h3><i class="fas fa-chart-pie"></i> Supplier Distribution</h3>
+                        </div>
+                        <div class="chart-wrapper-mini">
+                            <canvas id="chart-suppliers"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="glass-card dashboard-side-chart buyer-volume-card">
+                        <div class="card-header">
+                            <h3><i class="fas fa-chart-doughnut"></i> Buyer-wise Volume</h3>
+                        </div>
+                        <div class="buyer-volume-layout">
+                            <div class="chart-wrapper-mini buyer-volume-chart">
+                                <canvas id="chart-buyers"></canvas>
+                            </div>
+                            <div class="buyer-volume-list" id="buyer-volume-list">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card dashboard-recent-logs">
+                        <div class="card-header">
+                            <h3><i class="fas fa-history"></i> Recent Transactions</h3>
+                            <button class="btn-text" onclick="showView('mrr-logs')">View All</button>
+                        </div>
+                        <div class="recent-list" id="dashboard-recent-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <div class="glass-card dashboard-daily-records">
+                        <div class="card-header">
+                            <h3><i class="fas fa-calendar-day"></i> Daily Record (Last 7 Days)</h3>
+                        </div>
+                        <div class="daily-record-list" id="dashboard-daily-record-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MRR Entry View -->
+            <section id="view-mrr-entry" class="view">
+                <div class="glass-card form-container">
+                    <form id="mrr-form">
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label>Date <span class="required">*</span></label>
+                                <input type="date" id="mrr-date" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Challan No <span class="required">*</span></label>
+                                <div class="input-wrapper">
+                                    <input type="text" id="mrr-challan" required placeholder="e.g. CH-1023">
+                                    <button type="button" class="btn-clear" onclick="clearInput('mrr-challan')"><i
+                                            class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label>MRR No (Auto)</label>
+                                <input type="text" id="mrr-no" readonly class="readonly-input">
+                            </div>
+                            <div class="input-group">
+                                <label>Item Name <span class="required">*</span></label>
+                                <select id="mrr-item" required>
+                                    <option value="">-- Select Item --</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label>Buyer Name</label>
+                                <select id="mrr-buyer">
+                                    <option value="">-- Select Buyer --</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label>Order No</label>
+                                <div class="input-wrapper">
+                                    <input type="text" id="mrr-order" placeholder="Order No">
+                                    <button type="button" class="btn-clear" onclick="clearInput('mrr-order')"><i
+                                            class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label>Unit <span class="required">*</span></label>
+                                <select id="mrr-unit" required>
+                                    <option value="PCS">PCS</option>
+                                    <option value="KG">KG</option>
+                                    <option value="MTR">MTR</option>
+                                    <option value="SET">SET</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label>Quantity <span class="required">*</span></label>
+                                <input type="number" id="mrr-qty" required step="0.01">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label>Supplier Name</label>
+                                <select id="mrr-supplier">
+                                    <option value="">-- Select Supplier --</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label>Receiver</label>
+                                <select id="mrr-receiver">
+                                    <option value="">-- Select Receiver --</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label>Rack Location</label>
+                                <div class="input-wrapper">
+                                    <input type="text" id="mrr-rack" placeholder="e.g. A-12">
+                                    <button type="button" class="btn-clear" onclick="clearInput('mrr-rack')"><i
+                                            class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                            <div class="input-group">
+                                <label>Remarks</label>
+                                <div class="input-wrapper">
+                                    <input type="text" id="mrr-remarks" placeholder="Optional notes...">
+                                    <button type="button" class="btn-clear" onclick="clearInput('mrr-remarks')"><i
+                                            class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label>Department <span class="required">*</span></label>
+                                <select id="mrr-department" required>
+                                    <option value="">-- Select Department --</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn-primary" id="btn-save-next">
+                                <i class="fas fa-save"></i> Save & Next
+                            </button>
+                            <button type="reset" class="btn-secondary">
+                                <i class="fas fa-undo"></i> Reset Full
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Reports View -->
+            <section id="view-reports" class="view">
+                <div class="glass-card table-actions">
+                    <div class="report-summary-header">
+                        <h3 style="margin:0;">Monthly Item-wise Receive Report</h3>
+                        <div class="report-controls">
+                            <select id="report-month-filter" class="btn-secondary"
+                                style="width:auto; padding: 10px 16px;">
+                                <option value="all">All Months</option>
+                            </select>
+                            <button id="btn-export-report" class="btn-primary" style="width:auto;">
+                                <i class="fas fa-download"></i> Download Report (CSV)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-card table-container">
+                    <table id="report-table">
+                        <thead>
+                            <tr>
+                                <th onclick="sortReports('monthYear')" style="cursor:pointer">Month/Year <i
+                                        class="fas fa-sort"></i></th>
+                                <th onclick="sortReports('item')" style="cursor:pointer">Item Name <i
+                                        class="fas fa-sort"></i></th>
+                                <th onclick="sortReports('qty')" style="cursor:pointer">Total Quantity <i
+                                        class="fas fa-sort"></i></th>
+                                <th onclick="sortReports('unit')" style="cursor:pointer">Unit <i
+                                        class="fas fa-sort"></i></th>
+                                <th onclick="sortReports('count')" style="cursor:pointer">Trans. Count <i
+                                        class="fas fa-sort"></i></th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-table-body">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- MRR Logs View -->
+            <section id="view-mrr-logs" class="view">
+                <div class="glass-card table-actions">
+                    <div class="search-bar">
+                        <select id="log-search-field">
+                            <option value="all">All Fields</option>
+                            <option value="mrrNo">MRR No</option>
+                            <option value="challan">Challan No</option>
+                            <option value="order">Order No</option>
+                            <option value="item">Item Name</option>
+                            <option value="supplier">Supplier</option>
+                            <option value="buyer">Buyer</option>
+                        </select>
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="log-search" placeholder="Search records...">
+                    </div>
+                    <div class="export-actions">
+                        <select id="log-month-filter" class="btn-secondary" style="width:auto; padding: 10px 16px;">
+                            <option value="all">All Months</option>
+                        </select>
+                        <button id="btn-import-csv" class="btn-secondary">
+                            <i class="fas fa-file-import"></i> Import CSV
+                        </button>
+                        <button id="btn-export-csv" class="btn-secondary">
+                            <i class="fas fa-file-export"></i> Export CSV
+                        </button>
+                        <button id="btn-summary-report" class="btn-secondary" onclick="showView('reports')">
+                            <i class="fas fa-file-alt"></i> Summary Report
+                        </button>
+                    </div>
+                </div>
+                <div class="glass-card table-container">
+                    <div id="mrr-log-table-container" class="mrr-log-table-scroll">
+                        <table id="mrr-table">
+                            <thead>
+                                <tr>
+                                    <th class="sortable" onclick="sortLogs('date')">Date <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th class="sortable" onclick="sortLogs('mrrNo')">MRR No <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th class="sortable" onclick="sortLogs('challan')">Challan <i
+                                            class="fas fa-sort"></i>
+                                    </th>
+                                    <th class="sortable" onclick="sortLogs('item')">Item <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th class="sortable" onclick="sortLogs('order')">Order <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th class="sortable" onclick="sortLogs('qty')">Qty <i class="fas fa-sort"></i></th>
+                                    <th class="sortable" onclick="sortLogs('supplier')">Supplier <i
+                                            class="fas fa-sort"></i>
+                                    </th>
+                                    <th class="sortable" onclick="sortLogs('buyer')">Buyer <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mrr-table-body">
+                                <!-- Rows injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-container">
+                        <div class="pagination-right">
+                            <div class="pagination-info" id="mrr-pagination-info">
+                                Showing 0 to 0 of 0 entries
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Pending Approvals View -->
+            <section id="view-approvals" class="view">
+                <div class="glass-card table-container">
+                    <table id="approvals-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>User</th>
+                                <th>Original Data</th>
+                                <th>Proposed Data</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="approvals-table-body">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Master Data Management View -->
+            <section id="view-master-data" class="view">
+                <div class="master-data-header">
+                    <h2><i class="fas fa-database"></i> Master Data Management</h2>
+                    <p>Manage all master items: suppliers, buyers, receivers, and items for MRR entries</p>
+                </div>
+
+                <div class="master-data-container">
+                    <!-- Sidebar Categories -->
+                    <div class="master-categories-sidebar">
+                        <button class="master-category-btn active" data-category="suppliers">
+                            <i class="fas fa-truck"></i>
+                            <span>Suppliers</span>
+                            <span class="category-badge" id="supplier-count">0</span>
+                        </button>
+                        <button class="master-category-btn" data-category="buyers">
+                            <i class="fas fa-users"></i>
+                            <span>Buyers</span>
+                            <span class="category-badge" id="buyer-count">0</span>
+                        </button>
+                        <button class="master-category-btn" data-category="receivers">
+                            <i class="fas fa-person"></i>
+                            <span>Receivers</span>
+                            <span class="category-badge" id="receiver-count">0</span>
+                        </button>
+                        <button class="master-category-btn" data-category="items">
+                            <i class="fas fa-box"></i>
+                            <span>Items</span>
+                            <span class="category-badge" id="item-count">0</span>
+                        </button>
+                        <button class="master-category-btn" data-category="units">
+                            <i class="fas fa-ruler-combined"></i>
+                            <span>Units</span>
+                            <span class="category-badge" id="unit-count">0</span>
+                        </button>
+                        <button class="master-category-btn" data-category="departments">
+                            <i class="fas fa-sitemap"></i>
+                            <span>Departments</span>
+                            <span class="category-badge" id="department-count">0</span>
+                        </button>
+                    </div>
+
+                    <!-- Main Content Area -->
+                    <div class="master-data-content">
+                        <!-- Suppliers Content -->
+                        <div class="master-category-content active" data-content="suppliers">
+                            <div class="master-content-header">
+                                <h3><i class="fas fa-truck"></i> Suppliers</h3>
+                                <p>Add, view, and manage supplier information</p>
+                            </div>
+                            <div id="supplier-list" class="master-items-list">
+                                <!-- Items injected by JS -->
+                            </div>
+                            <div class="master-add-section">
+                                <h4>Add New Supplier</h4>
+                                <div class="add-input-wrapper">
+                                    <input type="text" id="new-supplier-name" class="master-input"
+                                        placeholder="Enter supplier name...">
+                                    <button class="btn-primary" onclick="addMasterData('suppliers')">
+                                        <i class="fas fa-plus"></i> Add Supplier
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Buyers Content -->
+                        <div class="master-category-content" data-content="buyers">
+                            <div class="master-content-header">
+                                <h3><i class="fas fa-users"></i> Buyers</h3>
+                                <p>Add, view, and manage buyer information</p>
+                            </div>
+                            <div id="buyer-list" class="master-items-list">
+                                <!-- Items injected by JS -->
+                            </div>
+                            <div class="master-add-section">
+                                <h4>Add New Buyer</h4>
+                                <div class="add-input-wrapper">
+                                    <input type="text" id="new-buyer-name" class="master-input"
+                                        placeholder="Enter buyer name...">
+                                    <button class="btn-primary" onclick="addMasterData('buyers')">
+                                        <i class="fas fa-plus"></i> Add Buyer
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Receivers Content -->
+                        <div class="master-category-content" data-content="receivers">
+                            <div class="master-content-header">
+                                <h3><i class="fas fa-person"></i> Receivers</h3>
+                                <p>Add, view, and manage receiver information</p>
+                            </div>
+                            <div id="receiver-list" class="master-items-list">
+                                <!-- Items injected by JS -->
+                            </div>
+                            <div class="master-add-section">
+                                <h4>Add New Receiver</h4>
+                                <div class="add-input-wrapper">
+                                    <input type="text" id="new-receiver-name" class="master-input"
+                                        placeholder="Enter receiver name...">
+                                    <button class="btn-primary" onclick="addMasterData('receivers')">
+                                        <i class="fas fa-plus"></i> Add Receiver
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Items Content -->
+                        <div class="master-category-content" data-content="items">
+                            <div class="master-content-header">
+                                <h3><i class="fas fa-box"></i> Items</h3>
+                                <p>Add, view, and manage item information</p>
+                            </div>
+                            <div id="item-list" class="master-items-list">
+                                <!-- Items injected by JS -->
+                            </div>
+                            <div class="master-add-section">
+                                <h4>Add New Item</h4>
+                                <div class="add-input-wrapper">
+                                    <input type="text" id="new-item-name" class="master-input"
+                                        placeholder="Enter item name...">
+                                    <button class="btn-primary" onclick="addMasterData('items')">
+                                        <i class="fas fa-plus"></i> Add Item
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Units Content -->
+                        <div class="master-category-content" data-content="units">
+                            <div class="master-content-header">
+                                <h3><i class="fas fa-ruler-combined"></i> Units</h3>
+                                <p>Add, view, and manage unit options for MRR entries</p>
+                            </div>
+                            <div id="unit-list" class="master-items-list">
+                                <!-- Items injected by JS -->
+                            </div>
+                            <div class="master-add-section">
+                                <h4>Add New Unit</h4>
+                                <div class="add-input-wrapper">
+                                    <input type="text" id="new-unit-name" class="master-input"
+                                        placeholder="Enter unit name...">
+                                    <button class="btn-primary" onclick="addMasterData('units')">
+                                        <i class="fas fa-plus"></i> Add Unit
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Departments Content -->
+                        <div class="master-category-content" data-content="departments">
+                            <div class="master-content-header">
+                                <h3><i class="fas fa-sitemap"></i> Departments</h3>
+                                <p>Add, view, and manage departments for user assignment and MRR categorization</p>
+                            </div>
+                            <div id="department-list" class="master-items-list">
+                                <!-- Items injected by JS -->
+                            </div>
+                            <div class="master-add-section">
+                                <h4>Add New Department</h4>
+                                <div class="add-input-wrapper">
+                                    <input type="text" id="new-department-name" class="master-input"
+                                        placeholder="Enter department name...">
+                                    <button class="btn-primary" onclick="addMasterData('departments')">
+                                        <i class="fas fa-plus"></i> Add Department
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings View -->
+            <section id="view-settings" class="view">
+                <div class="settings-container">
+                    <div class="settings-grid">
+                        <div class="glass-card settings-section">
+                            <h3><i class="fas fa-cog"></i> General Settings</h3>
+                            <div class="input-group">
+                                <label>App Name</label>
+                                <input type="text" id="set-app-name" placeholder="ERP System Name">
+                            </div>
+                            <div class="input-group">
+                                <label>Logo URL</label>
+                                <input type="text" id="set-logo-url" placeholder="https://...">
+                            </div>
+                            <div class="input-group">
+                                <label>Backup Time</label>
+                                <input type="time" id="set-backup-time">
+                            </div>
+                        </div>
+
+                        <div class="glass-card settings-section">
+                            <h3><i class="fas fa-palette"></i> Appearance</h3>
+                            <div class="theme-selector">
+                                <button class="theme-opt blue active" data-theme="theme-blue"><i
+                                        class="fas fa-check-circle"></i> Blue Corporate</button>
+                                <button class="theme-opt dark" data-theme="theme-dark"><i class="fas fa-moon"></i>
+                                    Midnight
+                                    Dark</button>
+                                <button class="theme-opt light" data-theme="theme-light"><i class="fas fa-sun"></i>
+                                    Clean
+                                    Light</button>
+                            </div>
+                        </div>
+
+                        <div class="glass-card settings-section">
+                            <h3><i class="fas fa-user-shield"></i> Security</h3>
+                            <div class="input-group">
+                                <label>Current Password</label>
+                                <input type="password" id="cur-pass" placeholder="Confirm current password">
+                            </div>
+                            <div class="input-group">
+                                <label>New Password</label>
+                                <input type="password" id="new-pass" placeholder="Enter new password">
+                            </div>
+                            <button class="btn-primary mt-10" onclick="changeMyPass()"><i class="fas fa-key"></i> Change
+                                My
+                                Password</button>
+                        </div>
+                    </div>
+
+                    <!-- User Management Full Width Section -->
+                    <div class="glass-card settings-section-full" id="admin-user-management">
+                        <div class="user-mgmt-header">
+                            <div>
+                                <h3><i class="fas fa-users-cog"></i> User Management</h3>
+                                <p>Create and manage system accounts</p>
+                            </div>
+                        </div>
+
+                        <div class="user-mgmt-grid">
+                            <!-- User List Section -->
+                            <div class="user-mgmt-left">
+                                <div class="user-list-header">
+                                    <h4><i class="fas fa-list"></i> Active Users</h4>
+                                    <div class="user-search-wrapper">
+                                        <i class="fas fa-search search-icon"></i>
+                                        <input type="text" id="user-search" placeholder="Search users..."
+                                            onkeyup="filterUserList()">
+                                    </div>
+                                </div>
+                                <div class="user-list-scroll">
+                                    <div id="user-list">
+                                        <!-- User list injected by JS -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Add User Form Section -->
+                            <div class="user-mgmt-right">
+                                <div class="add-user-form">
+                                    <h4><i class="fas fa-user-plus"></i> Create New Account</h4>
+                                    <div class="add-user-inputs">
+                                        <div class="input-group">
+                                            <label>Username</label>
+                                            <input type="text" id="new-username" placeholder="Enter username">
+                                        </div>
+                                        <div class="input-group">
+                                            <label>Password</label>
+                                            <input type="password" id="new-password" placeholder="Enter password">
+                                        </div>
+                                        <div class="input-group">
+                                            <label>Role</label>
+                                            <select id="new-role">
+                                                <option value="user">User (Standard Access)</option>
+                                                <option value="admin">Admin (Manage Users)</option>
+                                            </select>
+                                        </div>
+                                        <div class="input-group">
+                                            <label>Department</label>
+                                            <select id="new-department">
+                                                <option value="">-- Select Department --</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button id="btn-add-user" class="btn-primary btn-add-user-submit">
+                                        <i class="fas fa-user-plus"></i> Create Account
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <button type="button" id="floating-add-mrr" class="floating-add-mrr hidden" aria-label="Add MRR">
+            <i class="fas fa-plus"></i>
+            <span>Add MRR</span>
+        </button>
+        <button type="button" id="btn-save-settings" class="btn-primary hidden" aria-label="Save all settings">
+            <i class="fas fa-save"></i> Save All
+        </button>
+    </div>
+
+    <!-- Hidden file input for CSV Import -->
+    <input type="file" id="csv-import-file" style="display: none;" accept=".csv">
+
+    <!-- Edit MRR Modal -->
+    <div id="edit-modal" class="overlay hidden">
+        <div class="glass-card login-content" style="width: 700px; max-width: 95vw; background: var(--bg); opacity: 1;">
+            <div class="d-flex" style="justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h2 style="margin-bottom:0;"><i class="fas fa-edit text-blue"></i> Edit MRR</h2>
+                <button class="btn-icon" onclick="el('edit-modal').classList.add('hidden')"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <form id="edit-mrr-form">
+                <input type="hidden" id="edit-id">
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Date</label>
+                        <input type="date" id="edit-date" required>
+                    </div>
+                    <div class="input-group">
+                        <label>MRR No</label>
+                        <input type="text" id="edit-mrr-no" class="readonly-input" readonly>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Challan No</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="edit-challan" required placeholder=" ">
+                            <button type="button" class="btn-clear" onclick="clearInput('edit-challan')"><i
+                                    class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Order No</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="edit-order" required placeholder=" ">
+                            <button type="button" class="btn-clear" onclick="clearInput('edit-order')"><i
+                                    class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Item Name</label>
+                        <select id="edit-item" required>
+                            <option value="">-- Select Item --</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Buyer Name</label>
+                        <select id="edit-buyer">
+                            <option value="">-- Select Buyer --</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Unit</label>
+                        <select id="edit-unit">
+                            <option value="PCS">PCS</option>
+                            <option value="KG">KG</option>
+                            <option value="MTR">MTR</option>
+                            <option value="YDS">YDS</option>
+                            <option value="ROLL">ROLL</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Quantity</label>
+                        <input type="number" id="edit-qty" step="0.01" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Supplier</label>
+                        <select id="edit-supplier">
+                            <option value="">-- Select Supplier --</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Receiver</label>
+                        <select id="edit-receiver">
+                            <option value="">-- Select Receiver --</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Rack</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="edit-rack" placeholder=" ">
+                            <button type="button" class="btn-clear" onclick="clearInput('edit-rack')"><i
+                                    class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Remarks</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="edit-remarks" placeholder=" ">
+                            <button type="button" class="btn-clear" onclick="clearInput('edit-remarks')"><i
+                                    class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Department</label>
+                        <select id="edit-department">
+                            <option value="">-- Select Department --</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-actions mt-20">
+                    <button type="submit" class="btn-primary" style="flex:1;">
+                        <i class="fas fa-save"></i> Save Changes
+                    </button>
+                    <button type="button" class="btn-secondary" onclick="el('edit-modal').classList.add('hidden')">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Master Data Edit Modal -->
+    <div id="master-edit-modal" class="overlay hidden">
+        <div class="glass-card master-edit-modal-card">
+            <div class="master-edit-modal-header">
+                <h3><i class="fas fa-pen-to-square"></i> Edit Master Data</h3>
+                <button class="btn-icon" type="button" onclick="closeMasterEditModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="master-edit-form">
+                <div class="input-group">
+                    <label id="master-edit-label" for="master-edit-name">Name</label>
+                    <input type="text" id="master-edit-name" class="master-input" required maxlength="120">
+                </div>
+                <div class="form-actions mt-20">
+                    <button type="submit" class="btn-primary" style="flex:1;">
+                        <i class="fas fa-save"></i> Save
+                    </button>
+                    <button type="button" class="btn-secondary" onclick="closeMasterEditModal()">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Profile Edit Modal -->
+    <div id="profile-modal" class="overlay hidden">
+        <div class="glass-card profile-modal-card">
+            <div class="profile-modal-header">
+                <h3><i class="fas fa-user-edit"></i> My Profile</h3>
+                <button class="btn-icon" type="button" onclick="closeProfileModal()"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <form id="profile-form" onsubmit="saveProfile(event)">
+                <div class="profile-preview-container">
+                    <img id="profile-preview-img" src="" alt="Profile preview">
+                    <div id="profile-preview-initial" class="user-avatar profile-preview-initial">M</div>
+                    <div class="profile-preview-text">
+                        <strong id="profile-preview-name">Master</strong>
+                        <span id="profile-preview-handle">@master</span>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Full Name</label>
+                    <input type="text" id="profile-full-name" placeholder="Enter your full name">
+                </div>
+                <div class="input-group mt-10">
+                    <label>Display Name</label>
+                    <input type="text" id="profile-display-name" placeholder="E.g. John Doe">
+                </div>
+                <div class="input-group mt-10">
+                    <label>Username</label>
+                    <input type="text" id="profile-username" placeholder="Enter username">
+                </div>
+                <div class="input-group mt-10">
+                    <label>Bio / Status</label>
+                    <input type="text" id="profile-bio" placeholder="A short bio...">
+                </div>
+                <div class="input-group mt-10">
+                    <label>Profile Image URL (Optional)</label>
+                    <input type="url" id="profile-img-url" placeholder="https://example.com/image.jpg"
+                        oninput="updateProfilePreview()">
+                </div>
+                <div class="input-group mt-10">
+                    <label>My Next MRR No</label>
+                    <input type="number" id="profile-next-mrr-no" min="1" step="1"
+                        placeholder="Set your personal next MRR no">
+                </div>
+                <div class="form-actions mt-20">
+                    <button type="submit" class="btn-primary" style="flex:1;">
+                        <i class="fas fa-save"></i> Save Profile
+                    </button>
+                    <button type="button" id="profile-logout-btn" class="btn-secondary profile-logout-btn">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                    <button type="button" class="btn-secondary" onclick="closeProfileModal()">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

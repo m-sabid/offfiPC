@@ -1,0 +1,63 @@
+{
+  "entries": [],
+  "settings": {
+    "theme": "dark",
+    "appName": "Label Management ERP",
+    "storeName": "Label Store",
+    "liveSync": true
+  },
+  "itemTypes": [
+    "U LABEL",
+    "PROJECT LABEL",
+    "BLANK LABEL",
+    "SIZE LABEL",
+    "RFID",
+    "FIT LABEL",
+    "MAIN LABEL",
+    "CARE LABEL"
+  ],
+  "buyers": [
+    {
+      "name": "NEXT",
+      "labels": [
+        "MAIN LABEL",
+        "U LABEL",
+        "SIZE LABEL",
+        "CARE LABEL"
+      ]
+    },
+    {
+      "name": "INDICODE",
+      "labels": [
+        "MAIN LABEL",
+        "SIZE LABEL",
+        "CARE LABEL"
+      ]
+    },
+    {
+      "name": "KIABI",
+      "labels": [
+        "MAIN LABEL",
+        "RFID",
+        "PROJECT LABEL"
+      ]
+    },
+    {
+      "name": "WE FASHION",
+      "labels": [
+        "MAIN LABEL",
+        "CARE LABEL",
+        "SIZE LABEL",
+        "FIT LABEL"
+      ]
+    },
+    {
+      "name": "TRGL",
+      "labels": [
+        "MAIN LABEL",
+        "CARE LABEL",
+        "FIT LABEL"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Garment Order Manager</title>
+    <!-- Using system fonts only (Chrome extension CSP blocks external requests) -->
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --secondary: #e0e7ff;
+            --secondary-text: #3730a3;
+            --success: #10b981;
+            --success-bg: #d1fae5;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --radius-lg: 16px;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        }
+
+        html, body {
+            width: 450px;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        /* Dark Mode */
+        body.dark-mode {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --secondary: #312e81;
+            --secondary-text: #a5b4fc;
+            --success: #10b981;
+            --success-bg: #064e3b;
+            --bg-color: #111827;
+            --card-bg: #1f2937;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --border-color: #374151;
+        }
+
+        .container {
+            padding: 16px;
+        }
+
+        /* Header block */
+        .glass-header {
+            background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            color: white;
+            text-align: center;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-md);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .glass-header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 60%);
+            transform: rotate(30deg);
+            pointer-events: none;
+        }
+
+        .header-content {
+            flex: 1;
+            text-align: center;
+        }
+
+        .glass-header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            letter-spacing: -0.5px;
+        }
+
+        .glass-header p {
+            font-size: 13px;
+            opacity: 0.9;
+            font-weight: 400;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 8px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .theme-toggle {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Stats Dashboard */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        /* Card sections */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* ID Generator */
+        .id-display {
+            background: var(--bg-color);
+            border: 1px dashed var(--primary);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            margin-bottom: 12px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 18px;
+            color: var(--primary);
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px 14px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            box-shadow: 0 6px 8px rgba(79, 70, 229, 0.3);
+        }
+
+        .btn-secondary {
+            background: var(--secondary);
+            color: var(--secondary-text);
+        }
+
+        .btn-secondary:hover {
+            background: #c7d2fe;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.2);
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-danger {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            width: 100%;
+            padding: 12px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 24px;
+            transition: all 0.2s;
+            font-size: 13px;
+        }
+
+        .btn-danger:hover {
+            background-color: #fef2f2;
+            border-color: #ef4444;
+            color: #ef4444;
+            box-shadow: var(--shadow-sm);
+        }
+
+        /* Recent IDs */
+        .recent-ids {
+            margin-top: 16px;
+        }
+
+        .recent-ids-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .recent-ids-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .recent-id-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            background: var(--card-bg);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .recent-id-item:hover {
+            transform: translateY(-1px);
+            border-color: var(--primary);
+        }
+
+        .recent-id-text {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-right: 10px;
+            flex: 1;
+        }
+
+        .recent-copy-btn {
+            border: none;
+            background: var(--primary);
+            color: white;
+            border-radius: 6px;
+            padding: 8px 10px;
+            min-width: 90px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .recent-copy-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .search-container {
+            position: relative;
+            margin-bottom: 12px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 14px 10px 36px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            background: var(--bg-color);
+        }
+
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+            background: white;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 12px;
+            background: var(--bg-color);
+            padding: 4px;
+            border-radius: var(--radius-sm);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            background: white;
+            color: var(--primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Orders Container */
+        .orders-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 380px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        /* Custom Scrollbar */
+        .orders-container::-webkit-scrollbar { width: 4px; }
+        .orders-container::-webkit-scrollbar-track { background: transparent; }
+        .orders-container::-webkit-scrollbar-thumb { 
+            background: #cbd5e1; 
+            border-radius: 4px; 
+        }
+
+        /* Order Row */
+        .order-row {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        
+        .order-row:hover {
+            border-color: #c7d2fe;
+            box-shadow: var(--shadow-sm);
+            transform: translateY(-1px);
+        }
+
+        .order-row.done {
+            background: #fafafa;
+            border-left: 3px solid var(--success);
+        }
+
+        .order-row.compact {
+            padding: 8px 12px;
+            font-size: 12px;
+        }
+
+        .order-row.compact .order-id {
+            font-size: 12px;
+            margin-bottom: 0;
+        }
+
+        .order-row.compact .order-details {
+            font-size: 10px;
+        }
+
+        .order-row.compact .checkbox-wrapper {
+            width: 28px;
+            height: 28px;
+        }
+
+        .current-order-card {
+            background: var(--card-bg);
+            border: 1px solid var(--primary);
+            border-radius: var(--radius-sm);
+            padding: 14px;
+            margin-bottom: 12px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .current-order-card .card-title {
+            margin-bottom: 10px;
+        }
+
+        .current-order-card .order-row {
+            margin: 0;
+            border: none;
+            padding: 0;
+            box-shadow: none;
+        }
+
+        .order-row.pending {
+            border-left: 3px solid var(--primary);
+        }
+
+        .order-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .order-id {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--text-main);
+            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .order-id span.code {
+            font-family: 'Courier New', monospace;
+            background: var(--bg-color);
+            padding: 2px 4px;
+            border-radius: 4px;
+            font-size: 11px;
+            color: var(--primary);
+        }
+
+        .order-details {
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.4;
+            margin-top: 2px;
+        }
+
+        .order-qty {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        /* Checkbox modern */
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--bg-color);
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 10px;
+            border: 1px solid transparent;
+        }
+        
+        .checkbox-wrapper:hover {
+            background: #e2e8f0;
+        }
+
+        .checkbox-wrapper input {
+            display: none;
+        }
+
+        .checkbox-wrapper svg {
+            width: 16px;
+            height: 16px;
+            color: var(--border-color);
+            transition: all 0.2s;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 3;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .checkbox-wrapper input:checked + svg {
+            color: var(--success);
+            stroke-dasharray: 20;
+            stroke-dashoffset: 0;
+            animation: dash 0.3s ease-out forwards;
+        }
+        
+        @keyframes dash {
+            0% { stroke-dashoffset: 20; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        /* History Tab Specific */
+        .done-time {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .badge {
+            font-size: 9px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .badge.history {
+            background: var(--success-bg);
+            color: #047857;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 10px;
+            color: var(--text-muted);
+        }
+        
+        .empty-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+            opacity: 0.5;
+        }
+        
+        .empty-text {
+            font-size: 13px;
+        }
+
+        /* Messages */
+        .message-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100%);
+            background: var(--text-main);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            box-shadow: var(--shadow-lg);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .message-toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+        
+        .info-text {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 8px;
+        }
+        
+        .row-action-btn {
+            background: none;
+            border: none;
+            color: var(--primary);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            margin-right: 8px;
+            transition: background 0.2s;
+        }
+        
+        .row-action-btn:hover {
+            background: var(--secondary);
+        }
+
+        /* Pagination */
+        .pagination-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-color);
+            border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+            margin-top: 12px;
+        }
+
+        .pagination-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .pagination-btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .pagination-btn:disabled {
+            background: var(--border-color);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .pagination-info {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-align: center;
+            flex: 1;
+        }
+
+        .pagination-info strong {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .pagination-info .total-items {
+            font-size: 10px;
+            margin-left: 4px;
+        }
+
+        .pagination-pages {
+            display: flex;
+            gap: 4px;
+            margin-top: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .history-page-btn {
+            background: white;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .history-page-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .history-page-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <div id="successMessage" class="message-toast"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="glass-header">
+            <div class="header-content">
+                <h1>Garment Store</h1>
+                <p>Smart Order & ID Manager</p>
+            </div>
+            <div class="header-buttons">
+                <button class="theme-toggle" id="themeToggle" title="Toggle Dark Mode">🌙</button>
+            </div>
+        </div>
+
+        <!-- Stats Dashboard -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Orders</div>
+                <div class="stat-value" id="statTotal">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Pending</div>
+                <div class="stat-value" id="statPending" style="color: var(--primary);">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Completed</div>
+                <div class="stat-value" id="statCompleted" style="color: var(--success);">0</div>
+            </div>
+        </div>
+
+        <!-- ID Generator Section -->
+        <div class="card">
+            <div class="id-display-container" style="margin-bottom: 12px;">
+                <div class="id-display" id="idDisplay">ACL-15/04/26-0001</div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="copyNextBtn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        Copy & Next
+                    </button>
+                    <button class="btn btn-secondary" id="resetIdBtn" title="Reset Counter">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Order Manager Section -->
+        <div class="card">
+            <div class="card-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                Order Database
+            </div>
+
+            <!-- Primary Task View -->
+            <div class="current-order-card" id="primaryTaskContainer" style="margin-bottom: 16px;">
+                <div class="card-title">🎯 Primary Task</div>
+                <div class="empty-state">
+                    <div class="empty-icon">📂</div>
+                    <div class="empty-text">No pending orders found</div>
+                </div>
+            </div>
+            
+            <div class="btn-group" style="margin-bottom: 12px;">
+                <button class="btn btn-secondary" id="importBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Import Data
+                </button>
+                <button class="btn btn-success" id="exportBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    Export All
+                </button>
+            </div>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.tsv">
+            
+            <!-- Search Input -->
+            <div class="search-container">
+                <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="text" id="searchInput" class="search-input" placeholder="Scan or type Order No & press Enter...">
+            </div>
+
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="pending">📋 Pending</button>
+                <button class="tab-btn" data-tab="history">🕒 History</button>
+            </div>
+            
+            <!-- Pending Tab -->
+            <div class="tab-content active" id="pendingTab">
+
+                <!-- Pending Queue -->
+                <div class="card-title" style="margin: 16px 0 8px 0; font-size: 11px;">📋 Pending Queue (Next 5)</div>
+                <div class="orders-container compact" id="pendingQueueContainer">
+                </div>
+            </div>
+            
+            <!-- History Tab -->
+            <div class="tab-content" id="historyTab">
+                <div class="orders-container" id="historyOrdersContainer">
+                    <div class="empty-state">
+                        <div class="empty-icon">✨</div>
+                        <div class="empty-text">History is clear</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reset Button -->
+        <button class="btn-danger" id="fullResetBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+            Reset Database & Application
+        </button>
+    </div>
+
+    <!-- Libraries -->
+    <script src="xlsx.full.min.js"></script>
+    <script src="excel-parser.js"></script>
+    <script src="popup.js"></script>
+</body>
+</html>

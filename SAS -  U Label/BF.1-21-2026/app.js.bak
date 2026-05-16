@@ -1,0 +1,515 @@
+/**
+ * Label Store ERP - Main Application Logic
+ * Architecture: Store (Data) -> Logic (Business Rules) -> UI (Rendering)
+ * NOW USING: File System Access API for Local JSON persistence
+ */
+
+// --- UTILS ---
+const uuid = () => Date.now().toString(36) + Math.random().toString(36).substr(2);
+const formatNum = (num) => new Intl.NumberFormat().format(num);
+
+// --- DATA STORE (FILE SYSTEM ACCESS) ---
+class FileStore {
+    constructor() {
+        this.data = {
+            settings: { appName: 'Label Store' },
+            labels: [],
+            requisitions: []
+        };
+        this.fileHandle = null;
+    }
+
+    async connect(loadData = true) {
+        try {
+            [this.fileHandle] = await window.showOpenFilePicker({
+                types: [{
+                    description: 'JSON Database',
+                    accept: { 'application/json': ['.json'] }
+                }],
+                multiple: false
+            });
+            if (loadData) {
+                await this.load();
+                alert('Database Connected Successfully!');
+            } else {
+                // If not loading, we assume we are re-connecting to save.
+                // We verify access but don't overwrite this.data
+                UI.updateConnectionStatus(true);
+            }
+        } catch (err) {
+            console.error('Connection failed:', err);
+            if (err.name !== 'AbortError') alert('Error connecting to file: ' + err.message);
+        }
+    }
+
+    async load() {
+        if (!this.fileHandle) return;
+        const file = await this.fileHandle.getFile();
+        const text = await file.text();
+        this.data = JSON.parse(text);
+
+        // Ensure settings object exists
+        if (!this.data.settings) {
+            this.data.settings = { appName: 'Label Store' };
+        }
+
+        UI.renderAll();
+        UI.applySettings();
+        UI.updateConnectionStatus(true);
+    }
+
+    async save() {
+        if (!this.fileHandle) {
+            // Auto-prompt to connect if trying to save while disconnected
+            if (confirm('Database disconnected. Connect to "data.json" to save changes?')) {
+                // FALSE = Do NOT load data (don't overwrite my changes!)
+                await this.connect(false);
+                // If still no handle (user cancelled), stop
+                if (!this.fileHandle) return false;
+            } else {
+                return false;
+            }
+        }
+        try {
+            const writable = await this.fileHandle.createWritable();
+            await writable.write(JSON.stringify(this.data, null, 2));
+            await writable.close();
+            return true; // Success
+        } catch (err) {
+            console.error('Save failed:', err);
+            alert('Failed to save to file. Check permissions.');
+            return false; // Failed
+        }
+    }
+
+    async saveSettings(settings) {
+        this.data.settings = { ...this.data.settings, ...settings };
+        await this.save();
+        UI.applySettings();
+    }
+
+    getSettings() {
+        return this.data.settings || { appName: 'Label Store' };
+    }
+
+    // CRUD - LABELS
+    getLabels() {
+        return this.data.labels || [];
+    }
+
+    getLabelById(id) {
+        return this.data.labels.find(l => l.id === id);
+    }
+
+    async addOrUpdateLabel(labelData) {
+        if (labelData.id) {
+            // Update
+            const idx = this.data.labels.findIndex(l => l.id === labelData.id);
+            if (idx !== -1) {
+                this.data.labels[idx] = { ...this.data.labels[idx], ...labelData };
+            }
+        } else {
+            // Create
+            this.data.labels.push({ ...labelData, id: uuid() });
+        }
+        await this.save();
+        UI.renderAll();
+    }
+
+    async deleteLabel(id) {
+        if (confirm('Delete this label?')) {
+            // Snapshot for rollback
+            const backupLabels = JSON.parse(JSON.stringify(this.data.labels));
+
+            // Optimistic update
+            this.data.labels = this.data.labels.filter(l => l.id !== id);
+
+            // Try Save
+            if (await this.save()) {
+                UI.renderAll();
+            } else {
+                // Rollback if save failed
+                this.data.labels = backupLabels;
+                UI.renderAll(); // Re-render to show item again
+            }
+        }
+    }
+
+    // CRUD - REQUISITIONS
+    getRequisitions() {
+        return this.data.requisitions || [];
+    }
+
+    async addRequisition(req) {
+        if (req.id) {
+            // Update logic: revert old stock, apply new
+            const oldReq = this.data.requisitions.find(r => r.id === req.id);
+            if (oldReq) {
+                await this.updateStock(oldReq.labelId, oldReq.issuedQty); // Add back old issued
+            }
+            const idx = this.data.requisitions.findIndex(r => r.id === req.id);
+            if (idx !== -1) this.data.requisitions[idx] = req;
+        } else {
+            req.id = uuid();
+            this.data.requisitions.unshift(req);
+        }
+
+        await this.updateStock(req.labelId, -req.issuedQty); // Deduct new issued
+        await this.save();
+        UI.renderAll();
+    }
+
+    async deleteRequisition(id) {
+        const req = this.data.requisitions.find(r => r.id === id);
+        console.log("re");
+        console.log(req);
+        if (!req) return;
+
+        if (confirm('Delete requisition and restore stock?')) {
+            // Snapshot for rollback
+            const backupReqs = JSON.parse(JSON.stringify(this.data.requisitions));
+            const backupLabels = JSON.parse(JSON.stringify(this.data.labels));
+
+            // Optimistic update
+            await this.updateStock(req.labelId, req.issuedQty); // Restore stock
+            this.data.requisitions = this.data.requisitions.filter(r => r.id !== id);
+
+            // Try Save
+            if (await this.save()) {
+                UI.renderAll();
+            } else {
+                // Rollback if save failed
+                this.data.requisitions = backupReqs;
+                this.data.labels = backupLabels;
+                UI.renderAll(); // Re-render to show item again
+            }
+        }
+    }
+
+    async updateStock(labelId, quantityChange) {
+        const label = this.getLabelById(labelId);
+        if (label) {
+            label.stock += quantityChange;
+        }
+    }
+    getLineBalance(lineNo, labelId, excludeReqId = null) {
+        if (!lineNo || !labelId) return 0;
+
+        // Find all requisitions for this Line AND Label
+        const relevantReqs = this.data.requisitions.filter(r =>
+            (r.lineNo || '').toLowerCase() === lineNo.toLowerCase() &&
+            r.labelId === labelId &&
+            r.id !== excludeReqId // Exclude current if editing
+        );
+
+        // Sum up (Issued - Requested)
+        // NOTE: We don't just sum 'balance' field because that field is the *snapshot* at that time.
+        // We want the cumulative effect of all previous transactions.
+        // Actually, easiest way: Sum (Issued - Requested) for all history.
+        return relevantReqs.reduce((acc, r) => acc + (r.issuedQty - r.requestedQty), 0);
+    }
+}
+
+const store = new FileStore();
+
+// --- UI CONTROLLER ---
+const UI = {
+    // ... (rest of state/init)
+    state: {
+        theme: 'light',
+        reqSearch: '',
+        invSearch: ''
+    },
+
+    init() {
+        this.bindEvents();
+        this.loadTheme();
+        document.querySelector('.brand span').textContent = 'Label Store';
+    },
+
+    loadTheme() {
+        const stored = localStorage.getItem('theme') || 'light';
+        this.setTheme(stored);
+    },
+
+    setTheme(theme) {
+        this.state.theme = theme;
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        const icon = document.getElementById('theme-toggle').querySelector('ion-icon');
+        if (icon) icon.setAttribute('name', theme === 'dark' ? 'sunny-outline' : 'moon-outline');
+    },
+
+    applySettings() {
+        const settings = store.getSettings();
+        document.querySelector('.brand span').textContent = settings.appName || 'Label Store';
+        document.getElementById('setting-app-name').value = settings.appName || '';
+    },
+
+    bindEvents() {
+        // DB Connection
+        document.getElementById('btn-connect-db').addEventListener('click', () => store.connect());
+        document.getElementById('btn-reload-db').addEventListener('click', () => {
+            if (!store.fileHandle) {
+                store.connect();
+            } else {
+                store.load();
+            }
+        });
+
+        // Theme Toggle
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            this.setTheme(this.state.theme === 'dark' ? 'light' : 'dark');
+        });
+
+        // Settings Form
+        document.getElementById('settings-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const appName = document.getElementById('setting-app-name').value;
+            store.saveSettings({ appName });
+            alert('Settings Saved!');
+        });
+
+        // Navigation
+        document.querySelectorAll('.nav-item').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
+                document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+
+                link.classList.add('active');
+                const viewId = link.getAttribute('data-view');
+                document.getElementById(`view-${viewId}`).classList.add('active');
+                document.getElementById('page-title').textContent = link.textContent.trim();
+            });
+        });
+
+        // Search Inputs
+        document.getElementById('req-search').addEventListener('input', (e) => {
+            this.state.reqSearch = e.target.value.toLowerCase();
+            this.renderRequisitions();
+        });
+
+        document.getElementById('inv-search').addEventListener('input', (e) => {
+            this.state.invSearch = e.target.value.toLowerCase();
+            this.renderInventory();
+        });
+
+        // Add/Edit Label
+        document.getElementById('add-label-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-label-id').value;
+            const name = document.getElementById('new-label-name').value;
+            const packetSize = parseInt(document.getElementById('new-label-packet').value);
+            const stock = parseInt(document.getElementById('new-label-stock').value);
+
+            store.addOrUpdateLabel({ id: id || null, name, packetSize, stock });
+            e.target.reset();
+            document.getElementById('edit-label-id').value = '';
+            document.getElementById('btn-save-label').textContent = 'Add Label';
+            document.getElementById('btn-cancel-edit-label').style.display = 'none';
+        });
+
+        document.getElementById('btn-cancel-edit-label').addEventListener('click', (e) => {
+            document.getElementById('add-label-form').reset();
+            document.getElementById('edit-label-id').value = '';
+            document.getElementById('btn-save-label').textContent = 'Add Label';
+            e.target.style.display = 'none';
+        });
+
+        // Requisition Form Logic (Modal)
+        const labelSelect = document.getElementById('req-label-type');
+        const packetSizeInput = document.getElementById('req-packet-size');
+        const packetsIssuedInput = document.getElementById('req-packets-issued');
+        const reqQtyInput = document.getElementById('req-requested');
+        const lineInput = document.getElementById('req-line');
+
+        // Recalculate when Line or Label changes
+        const updateBalance = () => UI.calcRequisition();
+
+        labelSelect.addEventListener('change', (e) => {
+            const label = store.getLabelById(e.target.value);
+            if (label) {
+                packetSizeInput.value = label.packetSize;
+                updateBalance();
+            }
+        });
+
+        lineInput.addEventListener('input', updateBalance); // Trigger on line change
+        lineInput.addEventListener('change', updateBalance); // Trigger on line blur
+
+        [packetsIssuedInput, reqQtyInput].forEach(inp => {
+            inp.addEventListener('input', updateBalance);
+        });
+
+        document.getElementById('requisition-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            UI.handleRequisitionSubmit();
+        });
+    },
+
+    calcRequisition() {
+        // 1. Get Inputs
+        const labelId = document.getElementById('req-label-type').value;
+        const lineNo = document.getElementById('req-line').value.trim();
+        const editId = document.getElementById('edit-req-id').value;
+
+        const packetSize = parseInt(document.getElementById('req-packet-size').value) || 0;
+        const packetsIssued = parseFloat(document.getElementById('req-packets-issued').value) || 0;
+        const requested = parseInt(document.getElementById('req-requested').value) || 0;
+
+        // 2. Fetch Previous Balance for this Line
+        // (If we are editing, we exclude the current requisition from the history sum)
+        const prevBalance = store.getLineBalance(lineNo, labelId, editId);
+        document.getElementById('req-prev-balance').value = prevBalance;
+
+        // 3. Calculate Current Transaction
+        const totalIssued = Math.round(packetSize * packetsIssued);
+        document.getElementById('req-issued-calc').value = totalIssued;
+
+        // 4. Final Balance = Previous + (Issued - Requested)
+        // Example: Prev 500, Issued 0, Req 200 => 500 + (0 - 200) = 300
+        const currentBalance = prevBalance + (totalIssued - requested);
+        document.getElementById('req-balance').value = currentBalance;
+    },
+
+    async handleRequisitionSubmit() {
+        const id = document.getElementById('edit-req-id').value;
+        const reqNo = document.getElementById('req-no').value;
+        const lineNo = document.getElementById('req-line').value;
+        const inputMan = document.getElementById('req-man').value;
+        const labelId = document.getElementById('req-label-type').value;
+        const requestedQty = parseInt(document.getElementById('req-requested').value);
+        const issuedQty = parseInt(document.getElementById('req-issued-calc').value);
+        const balance = parseInt(document.getElementById('req-balance').value);
+        const label = store.getLabelById(labelId);
+
+        if (!label) return;
+
+        const requisition = {
+            id: id || null,
+            reqNo, lineNo, inputMan,
+            labelId, labelName: label.name,
+            requestedQty, issuedQty, balance,
+            timestamp: new Date().toISOString()
+        };
+
+        await store.addRequisition(requisition);
+        document.getElementById('new-req-modal').classList.remove('open');
+        document.getElementById('requisition-form').reset();
+        document.getElementById('edit-req-id').value = '';
+    },
+
+    updateConnectionStatus(connected) {
+        const dot = document.getElementById('db-status-dot');
+        const text = document.getElementById('db-status-text');
+        const btn = document.getElementById('btn-connect-db');
+
+        if (connected) {
+            dot.classList.add('connected');
+            text.textContent = 'Connected (data.json)';
+            btn.style.display = 'none';
+        } else {
+            dot.classList.remove('connected');
+            text.textContent = 'Disconnected';
+            btn.style.display = 'inline-block';
+        }
+    },
+
+    renderAll() {
+        this.populateTypeDropdown();
+        this.renderDashboard();
+        this.renderInventory();
+        this.renderRequisitions();
+    },
+
+    renderDashboard() {
+        const labels = store.getLabels();
+        const reqs = store.getRequisitions();
+
+        // Stats
+        document.getElementById('stat-total-labels').textContent = labels.length;
+        document.getElementById('stat-total-reqs').textContent = reqs.length;
+        document.getElementById('stat-low-stock').textContent = labels.filter(l => l.stock < 1000).length;
+
+        // Recent
+        const recent = reqs.slice(0, 5);
+        document.getElementById('dashboard-recent-tbody').innerHTML = recent.map(r => `
+            <tr>
+                <td>${r.reqNo}</td>
+                <td>${new Date(r.timestamp).toLocaleDateString()}</td>
+                <td>${r.inputMan}</td>
+                <td>${r.labelName}</td>
+                <td>${formatNum(r.issuedQty)}</td>
+                <td style="color: ${r.balance > 0 ? 'var(--success-color)' : 'var(--danger-color)'}">${r.balance > 0 ? '+' : ''}${r.balance}</td>
+            </tr>
+        `).join('');
+    },
+
+    renderInventory() {
+        const labels = store.getLabels().filter(l => l.name.toLowerCase().includes(this.state.invSearch));
+        document.getElementById('inventory-tbody').innerHTML = labels.map(l => `
+            <tr>
+                <td>${l.name}</td>
+                <td>${l.packetSize}</td>
+                <td>${formatNum(l.stock)}</td>
+                <td>
+                    <button class="action-btn" onclick="UI.editLabel('${l.id}')"><ion-icon name="create-outline"></ion-icon></button>
+                    <button class="action-btn delete" onclick="store.deleteLabel('${l.id}')"><ion-icon name="trash-outline"></ion-icon></button>
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    renderRequisitions() {
+        const s = this.state.reqSearch;
+        const reqs = store.getRequisitions().filter(r =>
+            (r.reqNo || '').toLowerCase().includes(s) ||
+            (r.inputMan || '').toLowerCase().includes(s) ||
+            (r.labelName || '').toLowerCase().includes(s) ||
+            (r.lineNo || '').toLowerCase().includes(s)
+        );
+
+        document.getElementById('requisitions-tbody').innerHTML = reqs.map(r => `
+            <tr>
+                <td>${r.reqNo}</td>
+                <td>${r.lineNo || '-'}</td>
+                <td>${r.inputMan}</td>
+                <td>${r.labelName}</td>
+                <td>${new Date(r.timestamp).toLocaleDateString()}</td>
+                <td>${r.requestedQty}</td>
+                <td>${r.issuedQty}</td>
+                <td style="color: ${r.balance > 0 ? 'var(--success-color)' : 'var(--danger-color)'}">${r.balance > 0 ? '+' : ''}${r.balance}</td>
+                <td>
+                     <button class="action-btn delete" onclick="store.deleteRequisition('${r.id}')"><ion-icon name="trash-outline"></ion-icon></button>
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    populateTypeDropdown() {
+        const select = document.getElementById('req-label-type');
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">Select Label...</option>' +
+            store.getLabels().map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+        select.value = currentVal;
+    },
+
+    editLabel(id) {
+        const label = store.getLabelById(id);
+        if (!label) return;
+        document.getElementById('edit-label-id').value = label.id;
+        document.getElementById('new-label-name').value = label.name;
+        document.getElementById('new-label-packet').value = label.packetSize;
+        document.getElementById('new-label-stock').value = label.stock;
+
+        document.getElementById('btn-save-label').textContent = 'Update Label';
+        document.getElementById('btn-cancel-edit-label').style.display = 'block';
+    }
+};
+
+// Expose UI to global for onclick handlers
+window.UI = UI;
+window.store = store;
+
+document.addEventListener('DOMContentLoaded', () => UI.init());

@@ -1,0 +1,519 @@
+{
+  "name": "Telegram & Chat Bot with Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "id": "fbd6ed72-bd5f-465e-ae58-a7b9ca8f32cd",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -688,
+        752
+      ],
+      "webhookId": "5796e090-f3ed-432c-9176-c7f5d7bab531"
+    },
+    {
+      "parameters": {
+        "message": "=Not shipped yet ❌\n\nOrder No: {{ $('Chat Trigger').item.json.chatInput }}\n\nStatus: No record found\n\n--You can use this\n-Link https://t.me/ACL_Shipment_Status_bot",
+        "options": {}
+      },
+      "id": "62bf36b0-5f7f-4dc3-81fa-20966ed4df55",
+      "name": "Send to Chat",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        656
+      ],
+      "webhookId": "e9339b79-410f-4876-a636-e8f9b94e5d05"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Foyljqu6mFZWyJXDMHWrt-4EvwdvvYpgsF-uJZXhHx4",
+          "mode": "list",
+          "cachedResultName": "Shipment Status",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Foyljqu6mFZWyJXDMHWrt-4EvwdvvYpgsF-uJZXhHx4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Foyljqu6mFZWyJXDMHWrt-4EvwdvvYpgsF-uJZXhHx4/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ORDER NO",
+              "lookupValue": "={{ $json?.chatInput || $json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9fa27130-b29c-43dd-8574-2286d2ad9738",
+      "name": "Lookup in Google Sheet1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -240,
+        752
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "5eEz9EElhi4T3ziE",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2683c44c-871f-461b-a242-c50427eb5e30",
+              "leftValue": "={{ $json }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -16,
+        752
+      ],
+      "id": "f67e3182-b9b6-4edf-9d02-41d32e0c1287",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "message": "=Already done ✅\n\nDate: {{ $json.DATE }} \n\nChallan No: {{ $json['CHALLAN NO'] }}\n\nGate Pass No: {{ $json['GATE PASS NO'] }}\n\nBuyer: {{ $json.BUYER }}\n\nOrder No: 1920532\n\nStyle: {{ $json['ORDER NO'] }}\n\nItem: {{ $json.ITEM }}\n\nColour: {{ $json.COLOUR }}\n\nOrder Qty: {{ $json['ORDER QTY'] }}\n\nShipment Qty: {{ $json['GMTS SHIP. QTY'] }}\n\nBalance/Excess Qty: {{ $json['BALANCE/EXCESS QTY'] }}\n\nRemarks: {{ $json.REMARKS }}\n\n\n--You can use this\n-Link https://t.me/ACL_Shipment_Status_bot",
+        "options": {}
+      },
+      "id": "72e70e80-4757-4cc8-8c2d-f744f4d8f09e",
+      "name": "Send to Chat1",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        848
+      ],
+      "webhookId": "e9339b79-410f-4876-a636-e8f9b94e5d05"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger1').item.json.message.chat.id }}",
+        "text": "=Not shipped yet ❌\n\nOrder No: {{ $('Telegram Trigger1').item.json.message.text }}\nStatus: No record found\n\n--You can use this\n-Link `https://aclbot2026.app.n8n.cloud/webhook/5796e090-f3ed-432c-9176-c7f5d7bab531/chat`",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "dde6ac6a-f84b-4bb5-855d-023245bdda0b",
+      "name": "Send Not Found Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        1072
+      ],
+      "webhookId": "8d4e1b28-08f8-4c28-a3a0-f2aa399fb6b6",
+      "credentials": {
+        "telegramApi": {
+          "id": "hPrCZqHOlGGiCV3s",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger1').item.json.message.chat.id }}",
+        "text": "=Already done ✅\n\nDate: {{ $json.DATE }}\nChallan No: {{ $json['CHALLAN NO'] }}\nGate Pass No: {{ $json['GATE PASS NO'] }}\nBuyer: {{ $json.BUYER }}\nOrder No: 1920532\nStyle: {{ $json['ORDER NO'] }}\nItem: {{ $json.ITEM }}\nColour: {{ $json.COLOUR }}\nOrder Qty: {{ $json['ORDER QTY'] }}\nShipment Qty: {{ $json['GMTS SHIP. QTY'] }}\nBalance/Excess Qty: {{ $json['BALANCE/EXCESS QTY'] }}\nRemarks: {{ $json.REMARKS }}\n\n--You can use this\n-Link `https://aclbot2026.app.n8n.cloud/webhook/5796e090-f3ed-432c-9176-c7f5d7bab531/chat`",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ab2b1c0d-488a-439d-96a4-4b029f7d2fb4",
+      "name": "Send AI Response",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        1264
+      ],
+      "webhookId": "8ab3f669-df9c-4f52-9eee-cae474e6b634",
+      "credentials": {
+        "telegramApi": {
+          "id": "hPrCZqHOlGGiCV3s",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Foyljqu6mFZWyJXDMHWrt-4EvwdvvYpgsF-uJZXhHx4",
+          "mode": "list",
+          "cachedResultName": "Shipment Status",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Foyljqu6mFZWyJXDMHWrt-4EvwdvvYpgsF-uJZXhHx4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Foyljqu6mFZWyJXDMHWrt-4EvwdvvYpgsF-uJZXhHx4/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ORDER NO",
+              "lookupValue": "={{ $json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -16,
+        1168
+      ],
+      "id": "ec4f2a24-2d38-4a80-810f-ca3ff4c81da2",
+      "name": "Get row(s) in sheet1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "5eEz9EElhi4T3ziE",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -688,
+        1168
+      ],
+      "id": "2ff97e6c-76d6-4fba-a0e0-30f923e27a39",
+      "name": "Telegram Trigger1",
+      "webhookId": "3a9357f4-8622-4a4b-b617-aec44690ccfa",
+      "credentials": {
+        "telegramApi": {
+          "id": "hPrCZqHOlGGiCV3s",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9aa9351d-a5f4-46bf-8911-57b58b676fe9",
+      "name": "Check If Empty1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst updatedItems = items.map((item) => {\n  item.json.chatInput = item.json.chatInput\n    .replace(/\\s+/g, \" \")\n    .trim()\n    .replace(/\\.{2,}/g, \".\");\n  return item;\n});\nreturn updatedItems;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        752
+      ],
+      "id": "c99898d0-c137-43a7-89a4-4dc031b436fd",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $(\"Telegram Trigger1\").all();\n\nconst updatedItems = items.map((item) => {\n  if (item?.json?.message?.text) {\n    item.json.message.text = item.json.message.text.trim();\n  }\n  return item;\n});\n\nreturn updatedItems;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        1168
+      ],
+      "id": "0261ecb6-7ddc-4132-97be-9898202ba8d6",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger1').item.json.message.chat.id }}",
+        "text": "=Checking... please wait.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "fdd2da04-4f11-4544-8f1d-b90318582fdb",
+      "name": "Checking... please wait.",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -464,
+        1168
+      ],
+      "webhookId": "8d4e1b28-08f8-4c28-a3a0-f2aa399fb6b6",
+      "credentials": {
+        "telegramApi": {
+          "id": "hPrCZqHOlGGiCV3s",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "deleteMessage",
+        "chatId": "={{ $('Telegram Trigger1').item.json.message.chat.id }}",
+        "messageId": "={{ $('Checking... please wait.').item.json.result.message_id }}"
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        1072
+      ],
+      "id": "4aac6329-193f-4aab-9a85-1e07a1f076cb",
+      "name": "Delete a chat message",
+      "webhookId": "ad529d2d-d84f-422f-a8a0-8b3fd49c2f33",
+      "credentials": {
+        "telegramApi": {
+          "id": "hPrCZqHOlGGiCV3s",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "deleteMessage",
+        "chatId": "={{ $('Telegram Trigger1').item.json.message.chat.id }}",
+        "messageId": "={{ $('Checking... please wait.').item.json.result.message_id }}"
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        1264
+      ],
+      "id": "1eff4ce4-bf8d-4e9e-b9dd-d7948b71b318",
+      "name": "Delete a chat message1",
+      "webhookId": "ad529d2d-d84f-422f-a8a0-8b3fd49c2f33",
+      "credentials": {
+        "telegramApi": {
+          "id": "hPrCZqHOlGGiCV3s",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup in Google Sheet1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send to Chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send to Chat1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Check If Empty1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Checking... please wait.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If Empty1": {
+      "main": [
+        [
+          {
+            "node": "Delete a chat message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete a chat message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Lookup in Google Sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checking... please wait.": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete a chat message": {
+      "main": [
+        [
+          {
+            "node": "Send Not Found Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete a chat message1": {
+      "main": [
+        [
+          {
+            "node": "Send AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f1128f39-066a-4395-baf7-874629f23cd5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "28b4f924f00e69b70cdbc460d97d4e86286a9ae092c2151dd31f0a6d80189e63"
+  },
+  "id": "SpDdKV1xLoCDHRLp",
+  "tags": []
+}

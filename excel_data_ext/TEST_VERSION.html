@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Garment Order Manager - Test Version</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --secondary: #e0e7ff;
+            --secondary-text: #3730a3;
+            --success: #10b981;
+            --success-bg: #d1fae5;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --radius-lg: 16px;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        body.dark-mode {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --secondary: #312e81;
+            --secondary-text: #a5b4fc;
+            --success: #10b981;
+            --success-bg: #064e3b;
+            --bg-color: #111827;
+            --card-bg: #1f2937;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --border-color: #374151;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+
+        .container {
+            padding: 16px;
+        }
+
+        .glass-header {
+            background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            color: white;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-md);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .glass-header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 60%);
+            transform: rotate(30deg);
+            pointer-events: none;
+        }
+
+        .header-content {
+            flex: 1;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .glass-header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .glass-header p {
+            font-size: 13px;
+            opacity: 0.9;
+            font-weight: 400;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 8px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .theme-toggle {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .id-display {
+            background: var(--bg-color);
+            border: 2px dashed var(--primary);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            margin-bottom: 12px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 18px;
+            color: var(--primary);
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px 14px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background: var(--secondary);
+            color: var(--secondary-text);
+        }
+
+        .btn-secondary:hover {
+            background: #c7d2fe;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .search-container {
+            position: relative;
+            margin-bottom: 12px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 14px 10px 36px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+            background: var(--bg-color);
+            color: var(--text-main);
+        }
+
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+            background: white;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 12px;
+            background: var(--bg-color);
+            padding: 4px;
+            border-radius: var(--radius-sm);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            background: white;
+            color: var(--primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .orders-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .order-row {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.2s ease;
+            border-left: 3px solid var(--primary);
+        }
+
+        .order-row.done {
+            background: #fafafa;
+            border-left: 3px solid var(--success);
+        }
+
+        .order-row:hover {
+            box-shadow: var(--shadow-sm);
+            transform: translateY(-1px);
+        }
+
+        .order-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .order-id {
+            font-weight: 700;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .order-details {
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 4px;
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--bg-color);
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 10px;
+        }
+
+        .checkbox-wrapper:hover {
+            background: #e2e8f0;
+        }
+
+        .checkbox-wrapper input {
+            display: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 10px;
+            color: var(--text-muted);
+        }
+
+        .empty-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+            opacity: 0.5;
+        }
+
+        .empty-text {
+            font-size: 13px;
+        }
+
+        .message-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--text-main);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            box-shadow: var(--shadow-lg);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        .message-toast.show {
+            opacity: 1;
+        }
+
+        .info-text {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 8px;
+        }
+
+        .demo-note {
+            background: rgba(79, 70, 229, 0.1);
+            border: 1px solid var(--primary);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            margin-top: 20px;
+            font-size: 12px;
+            color: var(--text-main);
+        }
+    </style>
+</head>
+<body>
+    <div id="successMessage" class="message-toast"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="glass-header">
+            <div class="header-content">
+                <h1>Garment Store</h1>
+                <p>Smart Order & ID Manager</p>
+            </div>
+            <div class="header-buttons">
+                <button class="theme-toggle" id="themeToggle" title="Toggle Dark Mode">🌙</button>
+            </div>
+        </div>
+
+        <!-- Stats Dashboard -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Orders</div>
+                <div class="stat-value" id="statTotal">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Pending</div>
+                <div class="stat-value" id="statPending">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Completed</div>
+                <div class="stat-value" id="statCompleted">0</div>
+            </div>
+        </div>
+
+        <!-- ID Generator Section -->
+        <div class="card">
+            <div class="card-title">🔐 ID Generator</div>
+            <div class="id-display" id="idDisplay">ACL-15/04/26-0001</div>
+            <div class="btn-group">
+                <button class="btn btn-primary" id="copyNextBtn">📋 Copy & Next</button>
+                <button class="btn btn-secondary" id="resetIdBtn">↻ Reset</button>
+            </div>
+        </div>
+
+        <!-- Order Manager Section -->
+        <div class="card">
+            <div class="card-title">📋 Order Database</div>
+            
+            <div class="btn-group" style="margin-bottom: 12px;">
+                <button class="btn btn-secondary" id="importBtn">📥 Import Data</button>
+                <button class="btn btn-success" id="exportBtn">📤 Export All</button>
+                <button class="btn btn-secondary" id="addSampleBtn">➕ Add Sample Data</button>
+            </div>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.tsv" style="display: none;">
+            
+            <!-- Search Input -->
+            <div class="search-container">
+                <input type="text" id="searchInput" class="search-input" placeholder="Search Order No...">
+            </div>
+
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="pending">📋 Pending (5)</button>
+                <button class="tab-btn" data-tab="history">🕒 History</button>
+            </div>
+            
+            <!-- Pending Tab -->
+            <div class="tab-content active" id="pendingTab">
+                <div class="orders-container" id="ordersContainer">
+                    <div class="empty-state">
+                        <div class="empty-icon">📂</div>
+                        <div class="empty-text">No pending orders - Import or add sample data</div>
+                    </div>
+                </div>
+                <div class="info-text">✓ Showing up to 5 orders | Check an item to move to history</div>
+            </div>
+            
+            <!-- History Tab -->
+            <div class="tab-content" id="historyTab">
+                <div class="orders-container" id="historyOrdersContainer">
+                    <div class="empty-state">
+                        <div class="empty-icon">✨</div>
+                        <div class="empty-text">History is clear - Complete orders to see them here</div>
+                    </div>
+                </div>
+                <div class="info-text">✓ Completed items appear here with timestamp</div>
+            </div>
+
+            <div class="demo-note">
+                <strong>📝 Test Features:</strong><br>
+                • Click "Add Sample Data" to populate test orders<br>
+                • Check boxes to move items to history<br>
+                • Use "Copy & Next" to generate sequential IDs<br>
+                • Toggle dark mode with 🌙 button<br>
+                • Watch stats update in real-time
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // LocalStorage wrapper for testing
+        const storage = {
+            get: (keys, callback) => {
+                const items = {};
+                (Array.isArray(keys) ? keys : [keys]).forEach(key => {
+                    items[key] = JSON.parse(localStorage.getItem(key) || 'null');
+                });
+                callback(items);
+            },
+            set: (data) => {
+                Object.entries(data).forEach(([key, value]) => {
+                    localStorage.setItem(key, JSON.stringify(value));
+                });
+            }
+        };
+
+        // Theme Manager
+        class ThemeManager {
+            toggleTheme() {
+                document.body.classList.toggle('dark-mode');
+                const isDark = document.body.classList.contains('dark-mode');
+                storage.set({ darkMode: isDark });
+                this.updateToggleButton();
+            }
+
+            updateToggleButton() {
+                const btn = document.getElementById('themeToggle');
+                if (btn) {
+                    btn.textContent = document.body.classList.contains('dark-mode') ? '☀️' : '🌙';
+                }
+            }
+
+            loadTheme() {
+                storage.get('darkMode', (items) => {
+                    if (items.darkMode) {
+                        document.body.classList.add('dark-mode');
+                        this.updateToggleButton();
+                    }
+                });
+            }
+        }
+
+        // Order Manager
+        class OrderManager {
+            constructor() {
+                this.orders = [];
+                this.searchTerm = '';
+                this.loadFromStorage();
+            }
+
+            loadFromStorage() {
+                storage.get('orders', (items) => {
+                    this.orders = items.orders || [];
+                    this.renderOrders();
+                });
+            }
+
+            saveToStorage() {
+                storage.set({ orders: this.orders });
+            }
+
+            addSampleOrders() {
+                const samples = [
+                    { id: Date.now() + 1, orderNo: 'ORD-001', buyer: 'Brand A', item: 'T-Shirt', style: 'Classic', colour: 'Blue', orderQty: '100', gmtsShipQty: '100', action: 'NOT DONE YET', completedAt: null },
+                    { id: Date.now() + 2, orderNo: 'ORD-002', buyer: 'Brand B', item: 'Shirt', style: 'Casual', colour: 'White', orderQty: '50', gmtsShipQty: '50', action: 'NOT DONE YET', completedAt: null },
+                    { id: Date.now() + 3, orderNo: 'ORD-003', buyer: 'Brand A', item: 'Pants', style: 'Formal', colour: 'Black', orderQty: '75', gmtsShipQty: '75', action: 'NOT DONE YET', completedAt: null },
+                    { id: Date.now() + 4, orderNo: 'ORD-004', buyer: 'Brand C', item: 'Jacket', style: 'Sport', colour: 'Red', orderQty: '30', gmtsShipQty: '30', action: 'NOT DONE YET', completedAt: null },
+                    { id: Date.now() + 5, orderNo: 'ORD-005', buyer: 'Brand D', item: 'Dress', style: 'Evening', colour: 'Gold', orderQty: '20', gmtsShipQty: '20', action: 'NOT DONE YET', completedAt: null },
+                ];
+                this.orders = [...this.orders, ...samples];
+                this.saveToStorage();
+                this.renderOrders();
+                showSuccessMessage('✓ Sample data added!');
+            }
+
+            updateOrderStatus(orderId, isDone) {
+                const order = this.orders.find(o => o.id === orderId);
+                if (order) {
+                    order.action = isDone ? 'DONE' : 'NOT DONE YET';
+                    if (isDone) {
+                        const now = new Date();
+                        order.completedAt = now.toLocaleString();
+                    } else {
+                        order.completedAt = null;
+                    }
+                    this.saveToStorage();
+                    this.renderOrders();
+                }
+            }
+
+            setSearchTerm(term) {
+                this.searchTerm = term.trim().toLowerCase();
+                this.renderOrders();
+            }
+
+            renderOrders() {
+                this.updateStats();
+
+                let pendingOrders = this.orders.filter(o => o.action !== 'DONE');
+                if (this.searchTerm) {
+                    pendingOrders = pendingOrders.filter(o =>
+                        (o.orderNo && o.orderNo.toLowerCase().includes(this.searchTerm)) ||
+                        (o.buyer && o.buyer.toLowerCase().includes(this.searchTerm))
+                    );
+                }
+
+                const displayedPending = pendingOrders.slice(-5).reverse();
+                const doneOrders = this.orders.filter(o => o.action === 'DONE').reverse();
+
+                const pendingContainer = document.getElementById('ordersContainer');
+                if (pendingContainer) {
+                    if (displayedPending.length === 0) {
+                        pendingContainer.innerHTML = `<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">No pending orders</div></div>`;
+                    } else {
+                        pendingContainer.innerHTML = displayedPending.map(o => this.renderOrderRow(o, false)).join('');
+                    }
+                }
+
+                const historyContainer = document.getElementById('historyOrdersContainer');
+                if (historyContainer) {
+                    if (doneOrders.length === 0) {
+                        historyContainer.innerHTML = `<div class="empty-state"><div class="empty-icon">✨</div><div class="empty-text">History is clear</div></div>`;
+                    } else {
+                        historyContainer.innerHTML = doneOrders.map(o => this.renderOrderRow(o, true)).join('');
+                    }
+                }
+
+                this.attachOrderEventListeners();
+            }
+
+            renderOrderRow(order, isHistory) {
+                return `
+                    <div class="order-row ${isHistory ? 'done' : ''}">
+                        <div class="order-info">
+                            <div class="order-id">${order.orderNo} - ${order.buyer}</div>
+                            <div class="order-details">Item: ${order.item} | Style: ${order.style}</div>
+                            <div class="order-details">Qty: ${order.orderQty} / ${order.gmtsShipQty}</div>
+                            ${isHistory && order.completedAt ? `<div class="order-details" style="color: var(--success); font-weight: 600;">✓ ${order.completedAt}</div>` : ''}
+                        </div>
+                        <div class="checkbox-wrapper">
+                            <input type="checkbox" class="order-checkbox" data-order-id="${order.id}" ${isHistory ? 'checked' : ''}>
+                        </div>
+                    </div>
+                `;
+            }
+
+            attachOrderEventListeners() {
+                document.querySelectorAll('.order-checkbox').forEach(cb => {
+                    cb.addEventListener('change', (e) => {
+                        const orderId = parseInt(e.currentTarget.dataset.orderId);
+                        this.updateOrderStatus(orderId, e.currentTarget.checked);
+                    });
+                });
+            }
+
+            updateStats() {
+                const total = this.orders.length;
+                const pending = this.orders.filter(o => o.action !== 'DONE').length;
+                const completed = this.orders.filter(o => o.action === 'DONE').length;
+
+                document.getElementById('statTotal').textContent = total;
+                document.getElementById('statPending').textContent = pending;
+                document.getElementById('statCompleted').textContent = completed;
+            }
+        }
+
+        // ID Generator
+        class IDGenerator {
+            constructor() {
+                this.counter = 1;
+                this.lastDate = this.getTodayDate();
+                this.loadFromStorage();
+            }
+
+            getTodayDate() {
+                const now = new Date();
+                const dd = String(now.getDate()).padStart(2, '0');
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                const yy = String(now.getFullYear()).slice(-2);
+                return `${dd}/${mm}/${yy}`;
+            }
+
+            generateID() {
+                const today = this.getTodayDate();
+                if (today !== this.lastDate) {
+                    this.counter = 1;
+                    this.lastDate = today;
+                }
+                const paddedCounter = String(this.counter).padStart(4, '0');
+                return `ACL-${today}-${paddedCounter}`;
+            }
+
+            loadFromStorage() {
+                storage.get(['idCounter', 'lastDate'], (items) => {
+                    this.counter = items.idCounter || 1;
+                    this.lastDate = items.lastDate || this.getTodayDate();
+                    this.updateDisplay();
+                });
+            }
+
+            copyAndNext() {
+                const currentID = this.generateID();
+                navigator.clipboard.writeText(currentID).then(() => {
+                    showSuccessMessage('✓ ID copied: ' + currentID);
+                    this.counter++;
+                    storage.set({ idCounter: this.counter, lastDate: this.lastDate });
+                    this.updateDisplay();
+                });
+            }
+
+            reset() {
+                if (confirm('Reset ID counter?')) {
+                    this.counter = 1;
+                    this.lastDate = this.getTodayDate();
+                    storage.set({ idCounter: this.counter, lastDate: this.lastDate });
+                    this.updateDisplay();
+                    showSuccessMessage('✓ ID counter reset!');
+                }
+            }
+
+            updateDisplay() {
+                document.getElementById('idDisplay').textContent = this.generateID();
+            }
+        }
+
+        function showSuccessMessage(message) {
+            const msgElement = document.getElementById('successMessage');
+            msgElement.textContent = message;
+            msgElement.classList.add('show');
+            setTimeout(() => msgElement.classList.remove('show'), 3000);
+        }
+
+        // Initialize
+        let themeManager, idGenerator, orderManager;
+        document.addEventListener('DOMContentLoaded', () => {
+            themeManager = new ThemeManager();
+            themeManager.loadTheme();
+            idGenerator = new IDGenerator();
+            orderManager = new OrderManager();
+
+            // Event listeners
+            document.getElementById('themeToggle').addEventListener('click', () => themeManager.toggleTheme());
+            document.getElementById('copyNextBtn').addEventListener('click', () => idGenerator.copyAndNext());
+            document.getElementById('resetIdBtn').addEventListener('click', () => idGenerator.reset());
+            document.getElementById('addSampleBtn').addEventListener('click', () => orderManager.addSampleOrders());
+            document.getElementById('searchInput').addEventListener('input', (e) => orderManager.setSearchTerm(e.target.value));
+
+            // Tabs
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+                    document.getElementById(btn.dataset.tab + 'Tab').classList.add('active');
+                });
+            });
+        });
+    </script>
+</body>
+</html>

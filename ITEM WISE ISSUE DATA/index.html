@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexGen ERP | Garment Management System</title>
+    <meta name="description" content="Premium ERP for tracking garment items, sizes, and requisitions.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Auth Section -->
+    <div id="auth-page" class="auth-container">
+        <div class="auth-card">
+            <h1>NexGen ERP</h1>
+            <p>Enter your credentials to access the dashboard</p>
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" placeholder="admin" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" placeholder="••••••••" required>
+                </div>
+                <div style="margin-bottom: 1.5rem; padding: 1rem; background: var(--bg); border: 1px dashed var(--primary); border-radius: 8px; text-align: center;">
+                    <p style="font-size: 0.75rem; color: var(--text-light); margin-bottom: 0.75rem;">To sync with <strong>data.json</strong>, click below first:</p>
+                    <button type="button" class="btn btn-ghost" onclick="connectDatabase()" id="btn-connect-login" style="width: 100%; border: 1px solid var(--primary); color: var(--primary);">
+                        <i data-lucide="link"></i> 1. Connect data.json
+                    </button>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">
+                    <i data-lucide="log-in"></i> 2. Sign In
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Application Section -->
+    <div id="app">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i data-lucide="shield-check"></i>
+                    NexGen ERP
+                </div>
+            </div>
+            <nav class="nav-links">
+                <div class="nav-item active" data-view="dashboard">
+                    <i data-lucide="layout-dashboard"></i> Dashboard
+                </div>
+                <div class="nav-item" data-view="inventory">
+                    <i data-lucide="package"></i> Inventory
+                </div>
+                <div class="nav-item" data-view="issues">
+                    <i data-lucide="arrow-up-right"></i> Issue Log
+                </div>
+                <div id="admin-nav" class="nav-item" data-view="admin" style="display: none;">
+                    <i data-lucide="users"></i> User Admin
+                </div>
+
+                <div style="margin-top: 2rem; padding: 0 1rem;">
+                    <div id="db-status-indicator" style="margin-bottom: 10px;">
+                        <span class="badge" style="background: rgba(239, 68, 68, 0.1); color: #f87171;">● Not Connected to data.json</span>
+                    </div>
+                    <div style="font-size: 0.65rem; color: var(--text-light); text-transform: uppercase; font-weight: 700; margin-bottom: 0.5rem; letter-spacing: 0.05em;">Auto-Sync Database</div>
+                    <button class="btn btn-primary" onclick="connectDatabase()" style="width: 100%; font-size: 0.75rem; justify-content: flex-start; padding: 10px; box-shadow: 0 4px 12px -2px var(--primary);">
+                        <i data-lucide="link" style="width: 14px; height: 14px;"></i> Connect data.json
+                    </button>
+                    <p style="font-size: 0.6rem; color: var(--text-light); margin-top: 8px; line-height: 1.3;">
+                        Connect your local file to enable <strong>Real-time Auto-Saving</strong> to your root folder.
+                    </p>
+                    </p>
+                </div>
+            </nav>
+            <div class="user-profile">
+                <div class="profile-main">
+                    <div class="avatar" id="user-initials">AD</div>
+                    <div class="user-info">
+                        <div class="user-name" id="user-display-name">Admin</div>
+                        <div class="user-role" id="user-role">Super Admin</div>
+                    </div>
+                    <button class="btn btn-ghost" id="logout-btn" style="padding: 5px;">
+                        <i data-lucide="log-out" style="width: 18px; height: 18px;"></i>
+                    </button>
+                </div>
+                <div class="theme-selector">
+                    <div class="theme-dot dot-blue active" data-color="blue" title="Blue Theme"></div>
+                    <div class="theme-dot dot-purple" data-color="purple" title="Purple Theme"></div>
+                    <div class="theme-dot dot-green" data-color="green" title="Green Theme"></div>
+                    <div class="theme-dot dot-orange" data-color="orange" title="Orange Theme"></div>
+                    <div class="theme-dot dot-pink" data-color="pink" title="Pink Theme"></div>
+                    <button class="btn-action" id="mode-toggle-btn" title="Toggle Light/Dark Mode" style="margin-left: 0.5rem; width: 32px; height: 32px; border-radius: 50%;">
+                        <svg id="mode-icon-sun" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        <svg id="mode-icon-moon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <!-- Dashboard View -->
+            <section id="view-dashboard" class="view">
+                <div class="card-title" style="margin-bottom: 2rem;">
+                    <h2>Welcome back, <span id="welcome-name">Admin</span>!</h2>
+                    <div class="btn btn-primary" id="btn-add-item-fast">
+                        <i data-lucide="plus"></i> New Item
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="stat-card">
+                        <i data-lucide="layers" style="color: var(--primary);"></i>
+                        <div class="stat-value" id="stat-total-items">0</div>
+                        <div class="stat-label">Production Styles</div>
+                    </div>
+                    <div class="stat-card">
+                        <i data-lucide="shopping-bag" style="color: var(--success);"></i>
+                        <div class="stat-value" id="stat-total-qty">0</div>
+                        <div class="stat-label">Total Order</div>
+                    </div>
+                    <div class="stat-card">
+                        <i data-lucide="check-circle-2" style="color: var(--warning);"></i>
+                        <div class="stat-value" id="stat-received-qty">0</div>
+                        <div class="stat-label">Stock Received</div>
+                    </div>
+                    <div class="stat-card">
+                        <i data-lucide="pie-chart" style="color: var(--danger);"></i>
+                        <div class="stat-value" id="stat-balance-qty">0</div>
+                        <div class="stat-label">Pending Issue</div>
+                    </div>
+                </div>
+
+                <!-- Analytics Wing -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem;">
+                    <div class="card">
+                        <div class="card-title">Stock vs Issue Trend</div>
+                        <div class="chart-container">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Dept. Distribution</div>
+                        <div class="chart-container">
+                            <canvas id="deptChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-top: 2rem;">
+                    <!-- Recent Activity -->
+                    <div class="card">
+                        <div class="card-title">Recent Activity</div>
+                        <div class="table-container">
+                            <table id="recent-table">
+                                <thead>
+                                    <tr>
+                                        <th>Style</th>
+                                        <th>PO</th>
+                                        <th>Dept</th>
+                                        <th>Balance</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Low Stock Alerts -->
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        <div class="card" style="border-left: 4px solid var(--danger);">
+                            <div class="card-title" style="margin-bottom: 1rem;">
+                                <h3 style="font-size: 1rem; color: var(--danger);">Critical Styles</h3>
+                            </div>
+                            <div id="low-stock-styles" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                                <!-- Styles < 50 units -->
+                            </div>
+                        </div>
+
+                        <div class="card" style="border-left: 4px solid var(--warning);">
+                            <div class="card-title" style="margin-bottom: 1rem;">
+                                <h3 style="font-size: 1rem; color: var(--warning);">Urgent Sizes</h3>
+                            </div>
+                            <div id="low-stock-sizes" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                                <!-- Sizes < 10 units -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Inventory View -->
+            <section id="view-inventory" class="view" style="display: none;">
+                <div class="card-title">
+                    <h2>Inventory Management</h2>
+                    <div style="display: flex; gap: 0.75rem;">
+                        <button class="btn btn-ghost" onclick="exportCSV()" title="Export Inventory to CSV">
+                            <i data-lucide="download-cloud"></i> Export CSV
+                        </button>
+                        <button class="btn btn-ghost" onclick="openModal('import-guide-modal')" title="Import Inventory from CSV">
+                            <i data-lucide="upload-cloud"></i> Import CSV
+                        </button>
+                        <input type="file" id="csv-import-input" style="display: none;" accept=".csv" onchange="importCSV(this.files[0])">
+                        <button class="btn btn-primary" id="open-add-item-modal">
+                            <i data-lucide="plus"></i> Add Item
+                        </button>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="table-container">
+                        <table id="inventory-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40px;"></th>
+                                    <th>Buyer</th>
+                                    <th>Style</th>
+                                    <th>PO</th>
+                                    <th>Color</th>
+                                    <th>Total Order</th>
+                                    <th>Received</th>
+                                    <th>Balance</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Issues View -->
+            <section id="view-issues" class="view" style="display: none;">
+                <div class="card-title">
+                    <h2>Issue Management</h2>
+                    <div style="display: flex; gap: 0.75rem;">
+                        <button class="btn btn-ghost" onclick="exportIssuesCSV()" title="Export Issue History to CSV">
+                            <i data-lucide="download-cloud"></i> Export Issue Log
+                        </button>
+                        <button class="btn btn-primary" id="open-issue-modal">
+                            <i data-lucide="minus-circle"></i> Create Issue
+                        </button>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="table-container">
+                        <table id="issues-table">
+                            <thead>
+                                <tr>
+                                    <th>Req No</th>
+                                    <th>Line No</th>
+                                    <th>Style</th>
+                                    <th>PO</th>
+                                    <th>Total Issued</th>
+                                    <th>Date</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin View -->
+            <section id="view-admin" class="view" style="display: none;">
+                <div class="card-title">
+                    <h2>User Management</h2>
+                    <button class="btn btn-primary" id="open-add-user-modal">
+                        <i data-lucide="user-plus"></i> Create User
+                    </button>
+                </div>
+                <div class="card">
+                    <div class="table-container">
+                        <table id="users-table">
+                            <thead>
+                                <tr>
+                                    <th>User ID</th>
+                                    <th>Name</th>
+                                    <th>Department</th>
+                                    <th>Role</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="item-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-close" onclick="closeModal('item-modal')">&times;</div>
+            <h2 id="item-modal-title">Add New Item</h2>
+            <form id="item-form" style="margin-top: 1.5rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Receive ID (MRR No)</label>
+                        <input type="text" id="item-mrr" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Supplier Name</label>
+                        <input type="text" id="item-supplier" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Buyer Name</label>
+                        <input type="text" id="item-buyer" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Style Name</label>
+                        <input type="text" id="item-style" required>
+                    </div>
+                    <div class="form-group">
+                        <label>PO Name</label>
+                        <input type="text" id="item-po" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Color Name</label>
+                        <input type="text" id="item-color" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Department</label>
+                        <select id="item-dept" required></select>
+                    </div>
+                </div>
+
+                <div class="card-title" style="margin-top: 1rem;">
+                    Size-wise Quantities
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <input type="text" id="bulk-size-input" placeholder="e.g. 28-38S or S,M,L,XL" style="font-size: 0.75rem; padding: 0.4rem; width: 200px;">
+                        <button type="button" class="btn btn-primary" id="btn-bulk-add" style="padding: 0.4rem 0.8rem; font-size: 0.75rem;">Generate</button>
+                    </div>
+                </div>
+                <div class="size-grid" id="size-entry-grid">
+                    <!-- Size inputs will be added here -->
+                    <button type="button" class="btn btn-ghost" id="add-size-btn" style="border: 1px dashed var(--border); width: 100%; margin-top: 0.5rem;">
+                        <i data-lucide="plus"></i> Add Manually
+                    </button>
+                </div>
+
+                <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('item-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Issue Modal -->
+    <div id="issue-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-close" onclick="closeModal('issue-modal')">&times;</div>
+            <h2>Create Issue (Requisition)</h2>
+            <form id="issue-form" style="margin-top: 1.5rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Requisition No</label>
+                        <input type="text" id="issue-req" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Line No</label>
+                        <input type="text" id="issue-line" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Select Item (Style/PO)</label>
+                        <select id="issue-item-select" required onchange="populateIssueSizes()">
+                            <option value="">Choose item...</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card-title" style="margin-top: 1rem; flex-wrap: nowrap;">
+                    Size-wise Issue Qty
+                    <div class="bulk-apply-container" style="display: flex; gap: 0.4rem; align-items: center;">
+                        <input type="number" id="bulk-issue-qty-input" placeholder="Qty" style="font-size: 0.75rem; padding: 0.5rem; width: 70px;">
+                        <input type="text" id="bulk-issue-filter-input" placeholder="Range (28-36S)" style="font-size: 0.75rem; padding: 0.5rem; width: 120px;">
+                        <button type="button" class="btn btn-primary" id="btn-apply-bulk-qty" style="padding: 0.5rem 0.75rem; font-size: 0.75rem;">
+                            <i data-lucide="copy-check" style="width: 14px; height: 14px;"></i> Apply
+                        </button>
+                    </div>
+                </div>
+                <div class="size-grid" id="issue-size-grid">
+                    <!-- populated based on item selection -->
+                </div>
+
+                <!-- Floating Total Amount Display -->
+                <div id="issue-total-display" class="issue-total-floating">
+                    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                        <span style="font-weight: 600; font-size: 0.95rem;">Total Quantity:</span>
+                        <span id="issue-total-value" style="font-weight: 700; font-size: 1.2rem; color: var(--primary);">0</span>
+                    </div>
+                </div>
+
+                <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('issue-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Issue Items</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div id="user-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-close" onclick="closeModal('user-modal')">&times;</div>
+            <h2 id="user-modal-title">Create New User</h2>
+            <form id="user-form" style="margin-top: 1.5rem;">
+                <div class="form-group">
+                    <label>Username (Login ID)</label>
+                    <input type="text" id="user-id" required>
+                </div>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="user-name" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="user-pass" required>
+                </div>
+                <div class="form-group">
+                    <label>Department</label>
+                    <select id="user-dept" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Role</label>
+                    <select id="user-role-select" required>
+                        <option value="user">Standard User</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('user-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CSV Import Guide Modal -->
+    <div id="import-guide-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 600px;">
+            <div class="modal-close" onclick="closeModal('import-guide-modal')">&times;</div>
+            <h2>CSV Import Guide</h2>
+            <div style="margin-top: 1.5rem; line-height: 1.6;">
+                <p style="color: var(--text-light); margin-bottom: 1rem;">Please ensure your CSV file follows this exact column structure:</p>
+                
+                <div style="background: rgba(0,0,0,0.3); padding: 1.25rem; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 1.5rem;">
+                    <code style="color: var(--primary); font-weight: 700; font-size: 0.85rem; word-break: break-all;">
+                        Buyer, Style, PO, Color, Dept, Size, Order, Receive, Packet, Actual
+                    </code>
+                </div>
+
+                <h4 style="margin-bottom: 0.5rem;">💡 Key Requirements:</h4>
+                <ul style="padding-left: 1.5rem; margin-bottom: 1.5rem; font-size: 0.9rem;">
+                    <li><strong>Required Columns:</strong> All 10 columns listed above must exist.</li>
+                    <li><strong>Grouping:</strong> Rows with the same Style and PO will be combined into one item.</li>
+                    <li><strong>Department:</strong> Must match existing departments (LABEL, FABRIC, etc.)</li>
+                    <li><strong>Values:</strong> Order, Receive, etc., must be numbers.</li>
+                </ul>
+
+                <div style="display: flex; justify-content: flex-end; gap: 1rem;">
+                    <button class="btn btn-ghost" onclick="closeModal('import-guide-modal')">Cancel</button>
+                    <button class="btn btn-ghost" onclick="downloadCSVTemplate()" style="border-color: var(--primary); color: var(--primary);">
+                        <i data-lucide="download"></i> Download Template
+                    </button>
+                    <button class="btn btn-primary" onclick="document.getElementById('csv-import-input').click(); closeModal('import-guide-modal');">
+                        <i data-lucide="file-up"></i> Select CSV File
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification-container" id="notif-container"></div>
+
+    <script src="app.js"></script>
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
